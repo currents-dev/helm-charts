@@ -54,6 +54,10 @@ Configure and install the Currents Helm Chart once all the services are ready.
 
    # To retrieve the generated password later:
    # kubectl get secret currents-root-user -o jsonpath='{.data.password}' | base64 -d
+
+   # Credential encryption key: encrypts the integration credentials stored in MongoDB
+   # IMPORTANT: Back it up apart from the database - see Credential Encryption Key below
+   kubectl create secret generic currents-credentials-key --from-literal=keys="k1:$(openssl rand -base64 32)"
    ```
 
 2. Create a config file for the Currents Helm Charts values
@@ -141,6 +145,8 @@ Configure and install the Currents Helm Chart once all the services are ready.
         secretName: currents-root-user
     apiInternalToken:
       secretName: currents-api-internal-token
+    credentialsEncryption:
+      secretName: currents-credentials-key
      mongoConnection:
        secretName: mongodb-currents-currents-user
        key: connectionString.standardSrv
@@ -223,6 +229,22 @@ CURRENTS_API_URL=https://currents-record.eks.example.com npx pwc --key <your-key
 ## Upgrade Existing Installations
 
 When you need to move to a newer Currents release, follow the dedicated [EKS Upgrade Guide](./upgrading.md). Read the guide for each chart version you pass first: see [Upgrade Guides by Version](./upgrading.md#upgrade-guides-by-version).
+
+## Credential Encryption Key
+
+`currents.credentialsEncryption.secretName` names the Secret that holds `CREDENTIALS_ENCRYPTION_KEYS`, which encrypts the integration credentials Currents stores in MongoDB: Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens. The chart passes it to every deployment and to the pre-upgrade Jobs. With it set, credentials are stored encrypted as `enc:v1:<keyId>:...` when they are saved; credentials saved before you set it stay stored as plain text, and keep working. Without it, credentials are stored as plain text, and the next chart release does not start.
+
+The value is a comma-separated list of `<keyId>:<base64 32-byte key>`. The first key encrypts, and every key in the list decrypts. To move to a new key, put it first and keep the old one after it, then restart the pods, which read the Secret only when they start:
+
+```sh
+kubectl create secret generic currents-credentials-key --dry-run=client -o yaml \
+  --from-literal=keys="k2:$(openssl rand -base64 32),<current value>" | kubectl apply -f -
+kubectl rollout restart deployment -l app.kubernetes.io/instance=currents
+```
+
+- **Back the key up apart from the database**, for example in your secret manager. A database backup restored without its key has unreadable credentials, and every integration has to be reconnected. Keep every key that was in the list when a backup was taken, for as long as you keep that backup.
+- **Never remove a key from the list while values encrypted with it are stored.** Notifications that need such a value fail at once, without a retry, and its integration has to be reconnected.
+- A malformed value fails every credential save.
 
 ## AI Explanations and Chat
 

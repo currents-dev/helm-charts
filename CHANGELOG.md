@@ -2,7 +2,11 @@
 
 ## [Unreleased]
 
+### Upgrade Notes
+- **Set `currents.credentialsEncryption.secretName` to a Secret holding a credential encryption key, and back the key up apart from the database.** It encrypts the integration credentials stored in MongoDB (webhook URLs and headers, and GitHub, Bitbucket, GitLab and Jira tokens) when they are saved. Without it they are stored as plain text, and the next chart release does not start. Set it before the upgrade, or afterwards with `helm upgrade` again on the same chart version. Credentials saved before the key was set stay plain text and keep working. If you lose the key, every integration has to be reconnected; never remove a key from the list while values encrypted with it are stored. See [Credential Encryption Key](docs/eks/upgrading.md#credential-encryption-key).
+
 ### Added
+- `currents.credentialsEncryption.secretName` and `secretKey` (default `keys`) pass `CREDENTIALS_ENCRYPTION_KEYS` from a Secret to every deployment and to the pre-upgrade Jobs. See [Credential Encryption Key](docs/eks/quickstart.md#credential-encryption-key).
 - **Test steps in ClickHouse, off by default.** `currents.testSteps.dualWriteFrom` and `currents.testSteps.onlyFrom` choose, by the time a test starts, whether its steps go to ClickHouse as well as object storage, or to ClickHouse only. The `director` and the `writer` get the same values. `currents.testSteps.retentionDays` sets how long the `writer` keeps them (default 21). Nothing changes until you set a time. Needs images that include the feature; see [Test Steps in ClickHouse](docs/eks/quickstart.md#test-steps-in-clickhouse-optional).
 
 ## [currents-1.1.0](https://github.com/currents-dev/helm-charts/releases/tag/currents-1.1.0) - 2026-11-13
