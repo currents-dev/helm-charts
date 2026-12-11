@@ -232,7 +232,7 @@ When you need to move to a newer Currents release, follow the dedicated [EKS Upg
 
 ## Credential Encryption Key
 
-`currents.credentialsEncryption.secretName` names the Secret that holds `CREDENTIALS_ENCRYPTION_KEYS`, which encrypts the integration credentials Currents stores in MongoDB: Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens. The chart passes it to every deployment and to the pre-upgrade Jobs. With it set, credentials are stored encrypted as `enc:v1:<keyId>:...` when they are saved; credentials saved before you set it stay stored as plain text, and keep working. Without it, credentials are stored as plain text, and the next chart release does not start.
+`currents.credentialsEncryption.secretName` names the Secret that holds `CREDENTIALS_ENCRYPTION_KEYS`, which encrypts the integration credentials Currents stores in MongoDB: Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens. The chart passes it to every deployment and to the pre-upgrade Jobs. With it set, credentials are stored encrypted as `enc:v1:<keyId>:...` when they are saved; credentials saved before you set it keep working, and the scheduler encrypts them a day after it first starts with the key. Without it, credentials are stored as plain text, and the next chart release does not start.
 
 The value is a comma-separated list of `<keyId>:<base64 32-byte key>`. The first key encrypts, and every key in the list decrypts. To move to a new key, put it first and keep the old one after it, then restart the pods, which read the Secret only when they start:
 
@@ -243,8 +243,8 @@ kubectl rollout restart deployment -l app.kubernetes.io/instance=currents
 ```
 
 - **Back the key up apart from the database**, for example in your secret manager. A database backup restored without its key has unreadable credentials, and every integration has to be reconnected. Keep every key that was in the list when a backup was taken, for as long as you keep that backup.
-- **Never remove a key from the list while values encrypted with it are stored.** Notifications that need such a value fail at once, without a retry, and its integration has to be reconnected.
-- A malformed value fails every credential save.
+- **Never remove a key from the list while values encrypted with it are stored.** Notifications that need such a value fail at once, without a retry, until the key is back in the list. Without the key, the integration has to be reconnected.
+- A malformed value fails every credential save and every notification that reads an encrypted credential, and the pods still start.
 
 ## AI Explanations and Chat
 
