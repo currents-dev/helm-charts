@@ -71,6 +71,28 @@ Use this when release notes require new secrets:
 2. Ensure your values file references those secret names and keys.
 3. Run `helm upgrade --install`.
 
+## Credential Encryption Key
+
+Set `currents.credentialsEncryption.secretName` before your next upgrade. Without it, integration credentials (Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens) are stored in MongoDB as plain text, and the chart release after this one does not start without a key.
+
+Create the Secret, add the value to `currents-helm-config.yaml`, and run the upgrade:
+
+```sh
+kubectl create secret generic currents-credentials-key --from-literal=keys="k1:$(openssl rand -base64 32)"
+```
+
+```yaml
+currents:
+  credentialsEncryption:
+    secretName: currents-credentials-key
+```
+
+If you have already upgraded, add it and run `helm upgrade` again with the same chart version.
+
+- Credentials are encrypted when they are saved. Credentials saved before the key was set keep working, and the scheduler encrypts them a day after it first starts with the key.
+- **Back the key up apart from the database.** If you lose it, every integration has to be reconnected.
+- **Never remove a key from the list while values encrypted with it are stored.** See [Credential Encryption Key](./quickstart.md#credential-encryption-key) for rotation.
+
 ## Index Builds Before an Upgrade
 
 A release that declares a new index builds it during the upgrade, and the upgrade is not finished until the build is. On a large `instances` collection that has taken about an hour.
