@@ -234,11 +234,12 @@ When you need to move to a newer Currents release, follow the dedicated [EKS Upg
 
 `currents.credentialsEncryption.secretName` names the Secret that holds `CREDENTIALS_ENCRYPTION_KEYS`, which encrypts the integration credentials Currents stores in MongoDB: Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens. The chart passes it to every deployment and to the pre-upgrade Jobs. With it set, credentials are stored encrypted as `enc:v1:<keyId>:...` when they are saved; credentials saved before you set it keep working, and the scheduler encrypts them a day after it first starts with the key. Without it, credentials are stored as plain text, and the next chart release does not start.
 
-The value is a comma-separated list of `<keyId>:<base64 32-byte key>`. The first key encrypts, and every key in the list decrypts. To move to a new key, put it first and keep the old one after it, then restart the pods, which read the Secret only when they start:
+The value is a comma-separated list of `<keyId>:<base64 32-byte key>`. The first key encrypts, and every key in the list decrypts. To move to a new key, put it first, under an id the list doesn't use yet, and keep the old ones after it. Then restart the pods, which read the Secret only when they start. This adds `k2` to the front of the current list:
 
 ```sh
 kubectl create secret generic currents-credentials-key --dry-run=client -o yaml \
-  --from-literal=keys="k2:$(openssl rand -base64 32),<current value>" | kubectl apply -f -
+  --from-literal=keys="k2:$(openssl rand -base64 32),$(kubectl get secret currents-credentials-key -o jsonpath='{.data.keys}' | base64 -d)" \
+  | kubectl apply -f -
 kubectl rollout restart deployment -l app.kubernetes.io/instance=currents
 ```
 

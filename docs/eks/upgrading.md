@@ -73,7 +73,7 @@ Use this when release notes require new secrets:
 
 ## Credential Encryption Key
 
-Set `currents.credentialsEncryption.secretName` before your next upgrade. Without it, integration credentials (Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens) are stored in MongoDB as plain text, and the chart release after this one does not start without a key.
+`currents.credentialsEncryption.secretName` names the Secret that holds the key that encrypts integration credentials (Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens). Without it, they are stored in MongoDB as plain text. The [CHANGELOG](https://github.com/currents-dev/helm-charts/blob/main/CHANGELOG.md) says which chart version requires it.
 
 Create the Secret, add the value to `currents-helm-config.yaml`, and run the upgrade:
 
@@ -88,6 +88,8 @@ currents:
 ```
 
 If you have already upgraded, add it and run `helm upgrade` again with the same chart version.
+
+If `toolbox.enabled` is on, delete the `currents-toolbox` Pod before either upgrade. A running Pod's environment can't change, so the upgrade fails on it; the upgrade creates it again with the key.
 
 - Credentials are encrypted when they are saved. Credentials saved before the key was set keep working, and the scheduler encrypts them a day after it first starts with the key.
 - **Back the key up apart from the database.** If you lose it, every integration has to be reconnected.
