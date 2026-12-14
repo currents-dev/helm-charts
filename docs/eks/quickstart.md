@@ -134,19 +134,19 @@ Configure and install the Currents Helm Chart once all the services are ready.
      appContentStorage:
        bucket: currents-app-content-my-org-name
 
-    gitlab:
-      state:
-        secretName: currents-gitlab-key 
-        secretKey: gitlab-key.pem 
-    betterAuth:
-      secretName: currents-better-auth
-    rootUser:
-      password:
-        secretName: currents-root-user
-    apiInternalToken:
-      secretName: currents-api-internal-token
-    credentialsEncryption:
-      secretName: currents-credentials-key
+     gitlab:
+       state:
+         secretName: currents-gitlab-key
+         secretKey: gitlab-key.pem
+     betterAuth:
+       secretName: currents-better-auth
+     rootUser:
+       password:
+         secretName: currents-root-user
+     apiInternalToken:
+       secretName: currents-api-internal-token
+     credentialsEncryption:
+       secretName: currents-credentials-key
      mongoConnection:
        secretName: mongodb-currents-currents-user
        key: connectionString.standardSrv
@@ -232,7 +232,7 @@ When you need to move to a newer Currents release, follow the dedicated [EKS Upg
 
 ## Credential Encryption Key
 
-`currents.credentialsEncryption.secretName` names the Secret that holds `CREDENTIALS_ENCRYPTION_KEYS`, which encrypts the integration credentials Currents stores in MongoDB: Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens. The chart passes it to every deployment and to the pre-upgrade Jobs. With it set, credentials are stored encrypted as `enc:v1:<keyId>:...` when they are saved; credentials saved before you set it keep working, and the scheduler encrypts them a day after it first starts with the key. Without it, credentials are stored as plain text, and the next chart release does not start.
+`currents.credentialsEncryption.secretName` names the Secret that holds `CREDENTIALS_ENCRYPTION_KEYS`, which encrypts the integration credentials Currents stores in MongoDB: Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens. The chart passes it to every deployment and to the pre-upgrade Jobs. With it set, credentials are stored encrypted as `enc:v1:<keyId>:...` when they are saved; credentials saved before you set it keep working, and the scheduler encrypts them a day after it first starts with the key. Without it, credentials are stored as plain text, and a later chart release does not start.
 
 The value is a comma-separated list of `<keyId>:<base64 32-byte key>`. The first key encrypts, and every key in the list decrypts. To move to a new key, put it first, under an id the list doesn't use yet, and keep the old ones after it. Then restart the pods, which read the Secret only when they start. This adds `k2` to the front of the current list:
 

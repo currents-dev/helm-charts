@@ -310,7 +310,7 @@ currents:
       # @section -- Required
       secretKey: ""
   credentialsEncryption:
-    # -- The K8s secret that holds `CREDENTIALS_ENCRYPTION_KEYS`, the key that encrypts the integration credentials stored in MongoDB. Format: `<keyId>:<base64 32-byte key>`. Back it up apart from the database: without it every integration has to be reconnected
+    # -- The K8s secret that holds `CREDENTIALS_ENCRYPTION_KEYS`, the key that encrypts the integration credentials stored in MongoDB. Format: a comma-separated list of `<keyId>:<base64 32-byte key>`; the first key encrypts, and every key decrypts. Back it up apart from the database: without it every integration has to be reconnected
     # @section -- Required
     secretName: ""
     # -- The K8s secret key that holds `CREDENTIALS_ENCRYPTION_KEYS`
