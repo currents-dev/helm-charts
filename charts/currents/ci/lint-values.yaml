@@ -22,6 +22,8 @@ currents:
     state:
       secretName: currents-gitlab-key
       secretKey: gitlab-key.pem
+  credentialsEncryption:
+    secretName: currents-credentials-key
   mongoConnection:
     secretName: mongodb-currents-currents-user
     key: connectionString.standardSrv
