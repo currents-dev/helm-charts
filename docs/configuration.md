@@ -34,6 +34,8 @@ The following table lists the configurable parameters of the `currents` chart an
 | currents.mongoConnection.key | string | `""` | The K8s secret key to use for the MongoDB connection string |
 | currents.gitlab.state.secretName | string | `""` | The K8s secret to use for the GitLab state key |
 | currents.gitlab.state.secretKey | string | `""` | The K8s secret key to use for the GitLab state key |
+| currents.credentialsEncryption.secretName | string | `""` | The K8s secret that holds `CREDENTIALS_ENCRYPTION_KEYS`, the key that encrypts the integration credentials stored in MongoDB. Format: a comma-separated list of `<keyId>:<base64 32-byte key>`; the first key encrypts, and every key decrypts. Back it up apart from the database: without it every integration has to be reconnected |
+| currents.credentialsEncryption.secretKey | string | `"keys"` | The K8s secret key that holds `CREDENTIALS_ENCRYPTION_KEYS` |
 | redis.enabled | bool | `false` | Install Redis with the chart (the Bitnami Redis chart; see https://github.com/bitnami/charts/blob/main/bitnami/redis/ for its values). Suits installs recording up to about 100 runs a day. With hundreds of runs a day or very large runs, point the chart at a Redis you run instead (see Redis in docs/eks/dependencies.md). |
 
 ### Frequently Used
@@ -323,6 +325,13 @@ The following table lists the configurable parameters of the `currents` chart an
 | indexes.nodeSelector | object | `{}` (defaults to global.nodeSelector) | [Node selector] for the pre-upgrade Job |
 | indexes.tolerations | list | `[]` (defaults to global.tolerations) | [Tolerations] for use with node taints |
 | indexes.affinity | object | `{}` (defaults to the global.affinity preset) | Assign custom [affinity] rules to the pod |
+| migrations.name | string | `"migrations"` |  |
+| migrations.preUpgrade.enabled | bool | `true` | Run the pre-upgrade migration Job. With `false`, the scheduler runs these migrations at startup, and the new pods refuse what depends on them until it has. |
+| migrations.env | list | `[]` | Additional environment variables for the pre-upgrade migration Job. |
+| migrations.resources | object | `{}` | Resource limits for the pre-upgrade migration Job. |
+| migrations.nodeSelector | object | `{}` (defaults to global.nodeSelector) | [Node selector] for the pre-upgrade migration Job |
+| migrations.tolerations | list | `[]` (defaults to global.tolerations) | [Tolerations] for use with node taints |
+| migrations.affinity | object | `{}` (defaults to the global.affinity preset) | Assign custom [affinity] rules to the pod |
 | serviceAccount.create | bool | `true` | Specifies whether a service account should be created |
 | serviceAccount.name | string | If not set and create is true, a name is generated using the fullname template | The name of the service account to use. |
 | serviceAccount.annotations | object | `{}` | Optional additional annotations to add to the Service Account. Templates are allowed for both keys and values. |
