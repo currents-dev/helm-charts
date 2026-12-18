@@ -59,6 +59,12 @@ spec:
               mountPath: /home/node/.pm2
             - name: startup
               mountPath: /app/packages/scheduler/dist/.startup
+          {{- with .Values.global.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.scheduler.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- with .Values.scheduler.startupProbe }}
           startupProbe:
             {{- toYaml . | nindent 12 }}
@@ -73,12 +79,6 @@ spec:
           {{- end }}
           {{- with .Values.scheduler.resources }}
           resources:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.global.volumeMounts }}
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.scheduler.volumeMounts }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:

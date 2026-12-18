@@ -96,6 +96,12 @@ spec:
               mountPath: /etc/currents/sso
               readOnly: true
           {{- end }}
+          {{- with .Values.global.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.server.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- with .Values.server.lifecycle }}
           lifecycle:
             {{- toYaml . | nindent 12 }}
@@ -114,12 +120,6 @@ spec:
           {{- end }}
           {{- with .Values.server.resources }}
           resources:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.global.volumeMounts }}
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.server.volumeMounts }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:

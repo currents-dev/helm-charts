@@ -53,6 +53,12 @@ spec:
           volumeMounts:
             - name: pm2-data
               mountPath: /home/node/.pm2
+          {{- with .Values.global.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.webhooks.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- with .Values.webhooks.startupProbe }}
           startupProbe:
             {{- toYaml . | nindent 12 }}
@@ -67,12 +73,6 @@ spec:
           {{- end }}
           {{- with .Values.webhooks.resources }}
           resources:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.global.volumeMounts }}
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.webhooks.volumeMounts }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:
