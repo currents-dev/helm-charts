@@ -221,6 +221,97 @@ ClickHouse data is loaded from an external export (scripts/org-import).
 {{- end }}
 {{- end -}}
 
+{{- /* The director's CI OIDC token exchange. Nothing is rendered while it is off,
+       and the director then answers POST /oidc/token with 404. The switches in
+       this file are compared with "true" as strings: a quoted "false" is truthy
+       in a template and would leave the exchange on. */}}
+{{- define "currents.oidcTokenExchangeEnv" -}}
+{{- $oidc := .Values.currents.oidcTokenExchange -}}
+{{- if eq (toString $oidc.enabled) "true" }}
+{{- /* The director trims the audience, so a value of only spaces would pass
+       `required` and leave the exchange answering "not configured". */}}
+{{- $audience := trim (default "" $oidc.audience | toString) }}
+{{- if eq $audience "currents:record-key" }}
+{{- fail "currents.oidcTokenExchange.audience must not be currents:record-key, the name Currents cloud uses: a token made for the cloud would be accepted. Choose a name such as currents:record-key:<company>" }}
+{{- end }}
+- name: OIDC_TOKEN_EXCHANGE_ENABLED
+  value: "true"
+- name: OIDC_TOKEN_AUDIENCE
+  value: {{ required "currents.oidcTokenExchange.audience is required when currents.oidcTokenExchange.enabled is true: choose a name for this install, such as currents:record-key:<company>, and ask for it as the audience in the CI jobs" $audience | quote }}
+{{- end }}
+{{- end -}}
+
+{{- /* The director's CI OIDC API token exchange. Nothing is rendered while it is
+       off, and the director then answers POST /oidc/api/token with 404. */}}
+{{- define "currents.oidcApiTokenExchangeEnv" -}}
+{{- $api := .Values.currents.oidcApiTokens -}}
+{{- if eq (toString $api.enabled) "true" }}
+{{- /* The director trims the audience, so a value of only spaces would pass
+       `required` and leave the exchange answering "not configured". */}}
+{{- $audience := trim (default "" $api.audience | toString) }}
+{{- if eq $audience "currents:api" }}
+{{- fail "currents.oidcApiTokens.audience must not be currents:api, the name Currents cloud uses: a token made for the cloud would be accepted. Choose a name such as currents:api:<company>" }}
+{{- end }}
+{{- $record := .Values.currents.oidcTokenExchange }}
+{{- if and (eq (toString $record.enabled) "true") (eq $audience (trim (default "" $record.audience | toString))) }}
+{{- fail "currents.oidcApiTokens.audience must differ from currents.oidcTokenExchange.audience: a CI token requested for recording could otherwise be exchanged for an API token" }}
+{{- end }}
+- name: OIDC_API_TOKEN_EXCHANGE_ENABLED
+  value: "true"
+- name: OIDC_API_TOKEN_AUDIENCE
+  value: {{ required "currents.oidcApiTokens.audience is required when currents.oidcApiTokens.enabled is true: choose a name for this install, such as currents:api:<company>, and ask for it as the audience in the CI jobs" $audience | quote }}
+{{- end }}
+{{- end -}}
+
+{{- /* OIDC_TRUST_FORWARDED_FOR, read by the director. Rendered from
+       trustForwardedFor alone, not inside the exchange blocks: with both
+       exchanges off the director still serves POST /oidc/api/revoke and counts
+       it per address, and behind an ingress every caller would otherwise share
+       the ingress's count. Compared as a string because a quoted "false" is
+       truthy in a template and would let callers write their own address. */}}
+{{- define "currents.oidcTrustForwardedForEnv" -}}
+{{- if eq (toString .Values.currents.oidcTokenExchange.trustForwardedFor) "true" }}
+- name: OIDC_TRUST_FORWARDED_FOR
+  value: "true"
+{{- end }}
+{{- end -}}
+
+{{- /* OIDC_API_POLICIES_ENABLED, read by the server. Nothing is rendered while it is off. */}}
+{{- define "currents.oidcApiPoliciesEnv" -}}
+{{- if eq (toString .Values.currents.oidcApiTokens.policiesEnabled) "true" }}
+- name: OIDC_API_POLICIES_ENABLED
+  value: "true"
+{{- end }}
+{{- end -}}
+
+{{- /* OIDC_EXTRA_ISSUERS, read by the director and the server. Nothing is rendered
+       while the list is empty. A list item is `provider=issuer`; a string of
+       comma-separated entries is accepted too. The director and the server stop
+       at start on an issuer not written exactly as the tokens' `iss`, which on
+       Kubernetes stalls the rollout on the new pods, so templating refuses what
+       a pattern can catch. The services still refuse a default port, a cloud
+       issuer, a duplicate and more than 20 entries. */}}
+{{- define "currents.oidcExtraIssuersEnv" -}}
+{{- $issuers := .Values.currents.oidcTokenExchange.extraIssuers | default list -}}
+{{- if kindIs "string" $issuers }}
+{{- $issuers = splitList "," $issuers }}
+{{- end }}
+{{- $entries := list }}
+{{- range $issuers }}
+{{- $entry := trim (toString .) }}
+{{- if $entry }}
+{{- if not (regexMatch "^(github|gitlab)=https://[^A-Z/?#@]+(/[^?#]*[^/?#])?$" $entry) }}
+{{- fail (printf "currents.oidcTokenExchange.extraIssuers: %q is not a provider=issuer entry. The provider is github or gitlab, and the issuer is https with the host in lowercase and no user, password, trailing slash, query or fragment, for example gitlab=https://gitlab.acme.internal" $entry) }}
+{{- end }}
+{{- $entries = append $entries $entry }}
+{{- end }}
+{{- end }}
+{{- if $entries }}
+- name: OIDC_EXTRA_ISSUERS
+  value: {{ join "," $entries | quote }}
+{{- end }}
+{{- end -}}
+
 {{- define "currents.emailEnv" -}}
 {{- $email := .Values.currents.email -}}
 {{- $transporter := $email.transporter | default "smtp" -}}
