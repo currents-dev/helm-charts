@@ -54,6 +54,12 @@ spec:
           volumeMounts:
             - name: pm2-data
               mountPath: /home/node/.pm2
+          {{- with .Values.global.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.aiQueueWorker.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- with .Values.aiQueueWorker.startupProbe }}
           startupProbe:
             {{- toYaml . | nindent 12 }}
@@ -68,12 +74,6 @@ spec:
           {{- end }}
           {{- with .Values.aiQueueWorker.resources }}
           resources:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.global.volumeMounts }}
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.aiQueueWorker.volumeMounts }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:

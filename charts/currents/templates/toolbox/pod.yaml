@@ -78,6 +78,9 @@ spec:
         # kernel pipe, not to disk). Needed because the root FS is read-only.
         - name: tmp
           mountPath: /tmp
+      {{- with .Values.global.volumeMounts }}
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- with .Values.toolbox.resources }}
       resources:
         {{- toYaml . | nindent 8 }}
@@ -89,6 +92,9 @@ spec:
     - name: tmp
       emptyDir:
         medium: Memory
+  {{- with .Values.global.volumes }}
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
   {{- with .Values.toolbox.nodeSelector | default .Values.global.nodeSelector }}
   nodeSelector:
     {{- toYaml . | nindent 4 }}

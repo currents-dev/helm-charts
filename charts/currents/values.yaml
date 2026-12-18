@@ -424,14 +424,14 @@ global:
   revisionHistoryLimit:
   # -- The optional priority class to be used for the currents pods.
   priorityClassName: ""
-  # -- Additional volumes on the output Deployment definition.
+  # -- Additional volumes on every Deployment, the pre-upgrade migrations and index-check Jobs, and the toolbox pod.
   volumes: []
   # - name: foo
   #   secret:
   #     secretName: mysecret
   #     optional: false
 
-  # -- Additional volumeMounts on the output Deployment definition.
+  # -- Additional volumeMounts on every Deployment, the pre-upgrade migrations and index-check Jobs, and the toolbox pod.
   volumeMounts: []
   # - name: foo
   #   mountPath: "/etc/foo"

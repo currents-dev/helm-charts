@@ -176,8 +176,8 @@ The following table lists the configurable parameters of the `currents` chart an
 | global.securityContext | dict | `{"fsGroup":1000,"fsGroupChangePolicy":"OnRootMismatch","runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod Security Context. [Configure a Security Context for a Pod or Container](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/). |
 | global.revisionHistoryLimit | string | `nil` | The number of old ReplicaSets to retain to allow rollback (if not set, the default Kubernetes value is set to 10). |
 | global.priorityClassName | string | `""` | The optional priority class to be used for the currents pods. |
-| global.volumes | list | `[]` | Additional volumes on the output Deployment definition. |
-| global.volumeMounts | list | `[]` | Additional volumeMounts on the output Deployment definition. |
+| global.volumes | list | `[]` | Additional volumes on every Deployment, the pre-upgrade migrations and index-check Jobs, and the toolbox pod. |
+| global.volumeMounts | list | `[]` | Additional volumeMounts on every Deployment, the pre-upgrade migrations and index-check Jobs, and the toolbox pod. |
 | global.nodeSelector | object | `{"kubernetes.io/os":"linux"}` | This default ensures that Pods are only scheduled to Linux nodes. It prevents Pods being scheduled to Windows nodes in a mixed OS cluster. |
 | global.tolerations | list | `[]` |  |
 | global.affinity | object | `{}` |  |
