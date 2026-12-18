@@ -277,8 +277,11 @@ ClickHouse data is loaded from an external export (scripts/org-import).
 
 {{- /* OIDC_EXTRA_ISSUERS, read by the director and the server. Nothing is rendered
        while the list is empty. A list item is `provider=issuer`; a string of
-       comma-separated entries is accepted too. The services check the rest of
-       the rules at start. */}}
+       comma-separated entries is accepted too. The director and the server stop
+       at start on an issuer not written exactly as the tokens' `iss`, which on
+       Kubernetes stalls the rollout on the new pods, so templating refuses what
+       a pattern can catch. The services still refuse a default port, a cloud
+       issuer, a duplicate and more than 20 entries. */}}
 {{- define "currents.oidcExtraIssuersEnv" -}}
 {{- $issuers := .Values.currents.oidcTokenExchange.extraIssuers | default list -}}
 {{- if kindIs "string" $issuers }}
@@ -288,8 +291,8 @@ ClickHouse data is loaded from an external export (scripts/org-import).
 {{- range $issuers }}
 {{- $entry := trim (toString .) }}
 {{- if $entry }}
-{{- if not (regexMatch "^(github|gitlab)=https://" $entry) }}
-{{- fail (printf "currents.oidcTokenExchange.extraIssuers: %q is not a provider=issuer entry. The provider is github or gitlab and the issuer starts with https://, for example gitlab=https://gitlab.acme.internal" $entry) }}
+{{- if not (regexMatch "^(github|gitlab)=https://[^A-Z/?#@]+(/[^?#]*[^/?#])?$" $entry) }}
+{{- fail (printf "currents.oidcTokenExchange.extraIssuers: %q is not a provider=issuer entry. The provider is github or gitlab, and the issuer is https with the host in lowercase and no user, password, trailing slash, query or fragment, for example gitlab=https://gitlab.acme.internal" $entry) }}
 {{- end }}
 {{- $entries = append $entries $entry }}
 {{- end }}
