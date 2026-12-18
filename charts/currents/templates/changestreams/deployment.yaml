@@ -68,11 +68,14 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- if or .Values.global.volumeMounts .Values.changestreams.volumeMounts }}
+          volumeMounts:
           {{- with .Values.global.volumeMounts }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- with .Values.changestreams.volumeMounts }}
             {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- end }}
       volumes:
         {{- with .Values.global.volumes }}

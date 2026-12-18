@@ -9,6 +9,9 @@
 - `currents.credentialsEncryption.secretName` and `secretKey` (default `keys`) pass `CREDENTIALS_ENCRYPTION_KEYS` from a Secret to every deployment and to the pre-upgrade Jobs. See [Credential Encryption Key](docs/eks/quickstart.md#credential-encryption-key).
 - **Test steps in ClickHouse, off by default.** `currents.testSteps.dualWriteFrom` and `currents.testSteps.onlyFrom` choose, by the time a test starts, whether its steps go to ClickHouse as well as object storage, or to ClickHouse only. The `director` and the `writer` get the same values. `currents.testSteps.retentionDays` sets how long the `writer` keeps them (default 21). Nothing changes until you set a time. Needs images that include the feature; see [Test Steps in ClickHouse](docs/eks/quickstart.md#test-steps-in-clickhouse-optional).
 
+### Fixed
+- `volumes` and `volumeMounts`, per deployment and in `global`, render. They failed templating with `did not find expected key`, except on `changestreams`, whose mounts landed in `env`, and a `director.volumes` set without mounts rendered as a second container.
+
 ## [currents-1.1.0](https://github.com/currents-dev/helm-charts/releases/tag/currents-1.1.0) - 2026-11-13
 
 Images `2026-11-10-003`: trace links served by the API, AI tasks in an optional `ai-queue-worker` deployment, and a pre-upgrade check of the MongoDB index builds. Upgrade from `1.0.x` following [Upgrading to Chart 1.1](docs/eks/upgrade-1.1.md); from `0.8.x`, follow [Upgrading to Chart 1.0](docs/eks/upgrade-1.0.md) as well.
