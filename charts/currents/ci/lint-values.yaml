@@ -51,7 +51,71 @@ global:
   env:
     - name: MONGODB_DATABASE
       value: currents
+  # An emptyDir here and one on each deployment below make lint and install
+  # render the extra volumes and mounts, which no other CI values set.
+  volumes:
+    - name: ci-global
+      emptyDir: {}
+  volumeMounts:
+    - name: ci-global
+      mountPath: /ci-global
 
 # Subchart Redis disabled — we run our own (deployed and waited-for before install).
 redis:
   enabled: false
+
+director:
+  volumes:
+    - name: ci-extra
+      emptyDir: {}
+  volumeMounts:
+    - name: ci-extra
+      mountPath: /ci-extra
+
+server:
+  volumes:
+    - name: ci-extra
+      emptyDir: {}
+  volumeMounts:
+    - name: ci-extra
+      mountPath: /ci-extra
+
+writer:
+  volumes:
+    - name: ci-extra
+      emptyDir: {}
+  volumeMounts:
+    - name: ci-extra
+      mountPath: /ci-extra
+
+scheduler:
+  volumes:
+    - name: ci-extra
+      emptyDir: {}
+  volumeMounts:
+    - name: ci-extra
+      mountPath: /ci-extra
+
+webhooks:
+  volumes:
+    - name: ci-extra
+      emptyDir: {}
+  volumeMounts:
+    - name: ci-extra
+      mountPath: /ci-extra
+
+changestreams:
+  volumes:
+    - name: ci-extra
+      emptyDir: {}
+  volumeMounts:
+    - name: ci-extra
+      mountPath: /ci-extra
+
+aiQueueWorker:
+  volumes:
+    - name: ci-extra
+      emptyDir: {}
+  volumeMounts:
+    - name: ci-extra
+      mountPath: /ci-extra

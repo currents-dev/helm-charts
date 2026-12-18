@@ -11,6 +11,7 @@
 
 ### Fixed
 - `volumes` and `volumeMounts`, per deployment and in `global`, render. They failed templating with `did not find expected key`, except on `changestreams`, whose mounts landed in `env`, and a `director.volumes` set without mounts rendered as a second container.
+- `global.volumes` and `global.volumeMounts` reach the pre-upgrade migrations and index-check Jobs and the toolbox pod, as `global.env` does. A CA mounted this way for a MongoDB with a certificate from an internal CA was missing in the Jobs, and the first `helm upgrade` failed on `currents-index-check`.
 
 ## [currents-1.1.0](https://github.com/currents-dev/helm-charts/releases/tag/currents-1.1.0) - 2026-11-13
 
