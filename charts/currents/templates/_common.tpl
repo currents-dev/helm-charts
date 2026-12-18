@@ -259,9 +259,10 @@ ClickHouse data is loaded from an external export (scripts/org-import).
        trustForwardedFor alone, not inside the exchange blocks: with both
        exchanges off the director still serves POST /oidc/api/revoke and counts
        it per address, and behind an ingress every caller would otherwise share
-       the ingress's count. */}}
+       the ingress's count. Compared as a string because a quoted "false" is
+       truthy in a template and would let callers write their own address. */}}
 {{- define "currents.oidcTrustForwardedForEnv" -}}
-{{- if .Values.currents.oidcTokenExchange.trustForwardedFor }}
+{{- if eq (toString .Values.currents.oidcTokenExchange.trustForwardedFor) "true" }}
 - name: OIDC_TRUST_FORWARDED_FOR
   value: "true"
 {{- end }}
