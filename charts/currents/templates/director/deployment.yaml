@@ -60,6 +60,9 @@ spec:
           {{- with include "currents.oidcApiTokenExchangeEnv" . }}
             {{- . | nindent 12 }}
           {{- end }}
+          {{- with include "currents.oidcTrustForwardedForEnv" . }}
+            {{- . | nindent 12 }}
+          {{- end }}
           {{- include "currents.oidcExtraIssuersEnv" . | nindent 12 }}
           {{- with include "currents.testStepsEnv" . }}
             {{- . | nindent 12 }}

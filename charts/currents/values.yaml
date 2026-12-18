@@ -173,7 +173,8 @@ currents:
     # client's address to that header and passes on none that the caller wrote: otherwise a caller
     # writes the header and gets a new count for each request. Off, the limit counts the address of
     # the connection, which behind a proxy is the proxy's, so every caller shares 120 requests a
-    # minute.
+    # minute. Rendered on the director whenever it is true, also with both exchanges off, because
+    # revoking an API token is served and counted then too.
     # @section -- CI OIDC Token Exchange
     trustForwardedFor: false
     # -- Self-managed GitLab and GitHub Enterprise Server instances whose jobs may exchange

@@ -233,10 +233,6 @@ ClickHouse data is loaded from an external export (scripts/org-import).
   value: "true"
 - name: OIDC_TOKEN_AUDIENCE
   value: {{ required "currents.oidcTokenExchange.audience is required when currents.oidcTokenExchange.enabled is true: choose a name for this install, such as currents:record-key:<company>, and ask for it as the audience in the CI jobs" $audience | quote }}
-{{- if $oidc.trustForwardedFor }}
-- name: OIDC_TRUST_FORWARDED_FOR
-  value: "true"
-{{- end }}
 {{- end }}
 {{- end -}}
 
@@ -256,10 +252,18 @@ ClickHouse data is loaded from an external export (scripts/org-import).
   value: "true"
 - name: OIDC_API_TOKEN_AUDIENCE
   value: {{ required "currents.oidcApiTokens.audience is required when currents.oidcApiTokens.enabled is true: choose a name for this install, such as currents:api:<company>, and ask for it as the audience in the CI jobs" $audience | quote }}
-{{- if and $record.trustForwardedFor (not $record.enabled) }}
+{{- end }}
+{{- end -}}
+
+{{- /* OIDC_TRUST_FORWARDED_FOR, read by the director. Rendered from
+       trustForwardedFor alone, not inside the exchange blocks: with both
+       exchanges off the director still serves POST /oidc/api/revoke and counts
+       it per address, and behind an ingress every caller would otherwise share
+       the ingress's count. */}}
+{{- define "currents.oidcTrustForwardedForEnv" -}}
+{{- if .Values.currents.oidcTokenExchange.trustForwardedFor }}
 - name: OIDC_TRUST_FORWARDED_FOR
   value: "true"
-{{- end }}
 {{- end }}
 {{- end -}}
 
