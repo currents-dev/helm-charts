@@ -98,6 +98,8 @@ jobs:
             --from-literal=token="$(openssl rand -hex 32)"
           kubectl -n currents-ci create secret generic currents-gitlab-key \
             --from-literal=gitlab-key.pem="$(openssl genrsa 2048 2>/dev/null)"
+          kubectl -n currents-ci create secret generic currents-credentials-key \
+            --from-literal=keys="k1:$(openssl rand -base64 32)"
           # Short-lived ECR pull token (valid ~12h) so kind's kubelet pulls the
           # private images directly, instead of duplicating a runner pull + kind load.
           kubectl -n currents-ci create secret docker-registry ecr-creds \

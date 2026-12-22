@@ -70,6 +70,10 @@ spec:
           {{- include "currents.emailEnv" . | nindent 12 }}
           {{- include "currents.samlSSOEnv" . | nindent 12 }}
           {{- include "currents.mcpOAuthEnv" . | nindent 12 }}
+          {{- include "currents.oidcExtraIssuersEnv" . | nindent 12 }}
+          {{- with include "currents.oidcApiPoliciesEnv" . }}
+            {{- . | nindent 12 }}
+          {{- end }}
           {{- include "currents.appContentStorageEnv" . | nindent 12 }}
             - name: BETTER_AUTH_SECRET
               valueFrom:
@@ -96,6 +100,12 @@ spec:
               mountPath: /etc/currents/sso
               readOnly: true
           {{- end }}
+          {{- with .Values.global.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.server.volumeMounts }}
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
           {{- with .Values.server.lifecycle }}
           lifecycle:
             {{- toYaml . | nindent 12 }}
@@ -114,12 +124,6 @@ spec:
           {{- end }}
           {{- with .Values.server.resources }}
           resources:
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.global.volumeMounts }}
-            {{- toYaml . | nindent 12 }}
-          {{- end }}
-          {{- with .Values.server.volumeMounts }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
       volumes:

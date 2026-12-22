@@ -34,6 +34,8 @@ The following table lists the configurable parameters of the `currents` chart an
 | currents.mongoConnection.key | string | `""` | The K8s secret key to use for the MongoDB connection string |
 | currents.gitlab.state.secretName | string | `""` | The K8s secret to use for the GitLab state key |
 | currents.gitlab.state.secretKey | string | `""` | The K8s secret key to use for the GitLab state key |
+| currents.credentialsEncryption.secretName | string | `""` | The K8s secret that holds `CREDENTIALS_ENCRYPTION_KEYS`, the key that encrypts the integration credentials stored in MongoDB. Format: a comma-separated list of `<keyId>:<base64 32-byte key>`; the first key encrypts, and every key decrypts. Back it up apart from the database: without it every integration has to be reconnected |
+| currents.credentialsEncryption.secretKey | string | `"keys"` | The K8s secret key that holds `CREDENTIALS_ENCRYPTION_KEYS` |
 | redis.enabled | bool | `false` | Install Redis with the chart (the Bitnami Redis chart; see https://github.com/bitnami/charts/blob/main/bitnami/redis/ for its values). Suits installs recording up to about 100 runs a day. With hundreds of runs a day or very large runs, point the chart at a Redis you run instead (see Redis in docs/eks/dependencies.md). |
 
 ### Frequently Used
@@ -95,6 +97,23 @@ The following table lists the configurable parameters of the `currents` chart an
 | currents.oauth.dynamicClientRegistration | bool | `true` | Let clients register themselves, the way to add a client without internet access |
 | currents.oauth.clientIdMetadataDocuments | bool | `true` | Accept clients identified by a client ID metadata document: an https URL the API fetches. Hosts that resolve to private, loopback or link-local addresses are refused, so a client can't name a service inside the cluster. |
 
+### CI OIDC Token Exchange
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| currents.oidcTokenExchange.enabled | bool | `false` | Let a CI job get a record key in exchange for the OIDC token its CI provider gives it, so no record key is stored as a CI secret. The job gets the key with `currents ci auth` (`@currents/cmd` 3.4.0 or later). The trust policy sets how long the key lasts: 6 hours by default, 15 minutes to 24 hours. Off by default. The director then needs outbound https access to the CI providers' public OIDC endpoints (GitHub Actions, GitLab.com, CircleCI, Buildkite, Bitbucket Pipelines, Google Cloud, Amazon EKS): it does not work without internet access, unless the issuers are self-managed ones listed in `extraIssuers`. See [CI OIDC Token Exchange](./eks/quickstart.md#ci-oidc-token-exchange-optional). |
+| currents.oidcTokenExchange.audience | string | `""` | Required when `enabled` is true, with no default: templating fails when it is empty. A name for this install of the form `currents:record-key:<company>`: `currents ci auth exchange` stops on a name of another form. It is not a URL, so a change of DNS does not affect it. A token is accepted only when its audience is exactly this string, so the CI jobs have to ask for a token with it. Templating fails on `currents:record-key` or `currents:api` alone, the names Currents cloud uses, because a token made for the cloud would then be accepted. |
+| currents.oidcTokenExchange.trustForwardedFor | bool | `false` | Count the requests of the record key and API token exchanges per client address by the last `X-Forwarded-For` entry. Set it to `true` only when a proxy or load balancer in front of the director appends the client's address to that header and passes on none that the caller wrote: otherwise a caller writes the header and gets a new count for each request. Off, the limit counts the address of the connection, which behind a proxy is the proxy's, so every caller shares 120 requests a minute. Rendered on the director whenever it is true, also with both exchanges off, because revoking an API token is served and counted then too. |
+| currents.oidcTokenExchange.extraIssuers | list | `[]` | Self-managed GitLab and GitHub Enterprise Server instances whose jobs may exchange tokens, besides the cloud providers. A list of `provider=issuer` entries, at most 20, for example `gitlab=https://gitlab.acme.internal` and `github=https://ghes.acme.internal/_services/token`. The director and the server read it and refuse to start with an invalid value, so it is rendered on both while the list is not empty, whether or not `enabled` is true. Each issuer is `https`, with the host in lowercase and no user, password, trailing slash, query or fragment: templating fails otherwise. The director needs outbound https access to each host. For a certificate from an internal CA, set `NODE_EXTRA_CA_CERTS` on the director with `director.env`, `director.volumes` and `director.volumeMounts`. See [CI OIDC Token Exchange](./eks/quickstart.md#ci-oidc-token-exchange-optional). |
+
+### CI OIDC API Tokens
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| currents.oidcApiTokens.enabled | bool | `false` | Let a CI job get an API token in exchange for the OIDC token its CI provider gives it, so no API key is stored as a CI secret. The trust policy sets how long the token lasts: 15 minutes by default, 5 minutes to 6 hours. Off by default. It is separate from `oidcTokenExchange.enabled`: either can be on without the other. The director needs the same outbound https access as for `oidcTokenExchange`, and uses `oidcTokenExchange.trustForwardedFor` and `oidcTokenExchange.extraIssuers`. See [CI OIDC API Tokens](./eks/quickstart.md#ci-oidc-api-tokens-optional). |
+| currents.oidcApiTokens.audience | string | `""` | Required when `enabled` is true, with no default: templating fails when it is empty. A name for this install of the form `currents:api:<company>`. A token is accepted only when its audience is exactly this string. It must differ from `oidcTokenExchange.audience`: templating fails when both exchanges are on and the names are equal, and the director does not start with equal names, because a CI token made for recording could then be exchanged for an API token too. Templating fails on `currents:record-key` or `currents:api` alone, the names Currents cloud uses, because a token made for the cloud would then be accepted. |
+| currents.oidcApiTokens.policiesEnabled | bool | `false` | Let organization admins add API token trust policies in the dashboard. Without it, the server refuses to create them; existing policies can still be listed and removed. Off by default. Turn it on once `enabled` is true, since a policy does nothing while the exchange is off. |
+
 ### Test Steps in ClickHouse
 
 | Key | Type | Default | Description |
@@ -155,8 +174,8 @@ The following table lists the configurable parameters of the `currents` chart an
 | global.securityContext | dict | `{"fsGroup":1000,"fsGroupChangePolicy":"OnRootMismatch","runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod Security Context. [Configure a Security Context for a Pod or Container](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/). |
 | global.revisionHistoryLimit | string | `nil` | The number of old ReplicaSets to retain to allow rollback (if not set, the default Kubernetes value is set to 10). |
 | global.priorityClassName | string | `""` | The optional priority class to be used for the currents pods. |
-| global.volumes | list | `[]` | Additional volumes on the output Deployment definition. |
-| global.volumeMounts | list | `[]` | Additional volumeMounts on the output Deployment definition. |
+| global.volumes | list | `[]` | Additional volumes on every Deployment, the pre-upgrade migrations and index-check Jobs, and the toolbox pod. |
+| global.volumeMounts | list | `[]` | Additional volumeMounts on every Deployment, the pre-upgrade migrations and index-check Jobs, and the toolbox pod. |
 | global.nodeSelector | object | `{"kubernetes.io/os":"linux"}` | This default ensures that Pods are only scheduled to Linux nodes. It prevents Pods being scheduled to Windows nodes in a mixed OS cluster. |
 | global.tolerations | list | `[]` |  |
 | global.affinity | object | `{}` |  |
@@ -304,6 +323,13 @@ The following table lists the configurable parameters of the `currents` chart an
 | indexes.nodeSelector | object | `{}` (defaults to global.nodeSelector) | [Node selector] for the pre-upgrade Job |
 | indexes.tolerations | list | `[]` (defaults to global.tolerations) | [Tolerations] for use with node taints |
 | indexes.affinity | object | `{}` (defaults to the global.affinity preset) | Assign custom [affinity] rules to the pod |
+| migrations.name | string | `"migrations"` |  |
+| migrations.preUpgrade.enabled | bool | `true` | Run the pre-upgrade migration Job. With `false`, the scheduler runs these migrations at startup, and the new pods refuse what depends on them until it has. |
+| migrations.env | list | `[]` | Additional environment variables for the pre-upgrade migration Job. |
+| migrations.resources | object | `{}` | Resource limits for the pre-upgrade migration Job. |
+| migrations.nodeSelector | object | `{}` (defaults to global.nodeSelector) | [Node selector] for the pre-upgrade migration Job |
+| migrations.tolerations | list | `[]` (defaults to global.tolerations) | [Tolerations] for use with node taints |
+| migrations.affinity | object | `{}` (defaults to the global.affinity preset) | Assign custom [affinity] rules to the pod |
 | serviceAccount.create | bool | `true` | Specifies whether a service account should be created |
 | serviceAccount.name | string | If not set and create is true, a name is generated using the fullname template | The name of the service account to use. |
 | serviceAccount.annotations | object | `{}` | Optional additional annotations to add to the Service Account. Templates are allowed for both keys and values. |

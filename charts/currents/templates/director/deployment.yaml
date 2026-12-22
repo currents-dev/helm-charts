@@ -56,6 +56,14 @@ spec:
           {{- end }}
           {{- include "currents.connectionConfigEnv" . | nindent 12 }}
           {{- include "currents.URLConfigEnv" . | nindent 12 }}
+          {{- include "currents.oidcTokenExchangeEnv" . | nindent 12 }}
+          {{- with include "currents.oidcApiTokenExchangeEnv" . }}
+            {{- . | nindent 12 }}
+          {{- end }}
+          {{- with include "currents.oidcTrustForwardedForEnv" . }}
+            {{- . | nindent 12 }}
+          {{- end }}
+          {{- include "currents.oidcExtraIssuersEnv" . | nindent 12 }}
             - name: API_URL
               value: http://{{ include "currents.server.fullname" . }}/api/v1
             - name: API_SECRET
@@ -90,17 +98,23 @@ spec:
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- if or .Values.global.volumeMounts .Values.director.volumeMounts }}
+          volumeMounts:
           {{- with .Values.global.volumeMounts }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
           {{- with .Values.director.volumeMounts }}
             {{- toYaml . | nindent 12 }}
           {{- end }}
+          {{- end }}
+      {{- if or .Values.global.volumes .Values.director.volumes }}
+      volumes:
       {{- with .Values.global.volumes }}
         {{- toYaml . | nindent 8 }}
       {{- end }}
       {{- with .Values.director.volumes }}
         {{- toYaml . | nindent 8 }}
+      {{- end }}
       {{- end }}
       {{- with .Values.director.nodeSelector | default .Values.global.nodeSelector }}
       nodeSelector:
