@@ -412,7 +412,7 @@ Currents stores the steps of each test attempt in the ClickHouse table `test_att
 
 `currents.testSteps.retentionDays` sets the days steps stay in ClickHouse (`STEPS_RETENTION_DAYS` on the `writer`): 7, 14, 21, 30, 60, 90, 180 or 365. Other values round up. Default `21`. It applies to steps inserted after the writer restarts. See [Changing the retention](#changing-the-retention).
 
-Tests recorded with chart `1.1.0` (images `2026-11-10-003`) have their steps in files in the object storage bucket, under `<orgId>/steps/<runId>/<recordId>/<attempt>.json.gz`. The dashboard shows them: the browser downloads the file from the bucket, as it does screenshots and traces, so the bucket's CORS rules for artifacts apply. AI and MCP show no steps for these tests. The next on-prem release no longer reads these files, so keep the `<orgId>/steps/` folders until you have upgraded to it, then delete them. Steps that older images stored in MongoDB do not show.
+Tests recorded with images `2026-07-15-001` to `2026-11-10-003` have their steps in files in the object storage bucket, under `<orgId>/steps/<runId>/<recordId>/<attempt>.json.gz`. The dashboard shows them: the browser downloads the file from the bucket, as it does screenshots and traces, so the bucket's CORS rules for artifacts apply. AI and MCP show no steps for these tests. The next on-prem feature release no longer reads these files, so keep the `<orgId>/steps/` folders until you have upgraded to it, then delete them. Tests recorded with `2026-01-26-001` or older kept their steps in MongoDB, and those no longer show.
 
 ### Changing the retention
 

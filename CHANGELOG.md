@@ -13,7 +13,7 @@
 - `currents.testSteps.retentionDays`: days the `writer` keeps test steps in ClickHouse (default 21). See [Changing the retention](docs/eks/quickstart.md#changing-the-retention) before you change it.
 
 ### Changed
-- Test steps are stored in ClickHouse, in the `test_attempt_steps` table, and kept for `currents.testSteps.retentionDays` days (21 by default); step files are no longer written to object storage. The dashboard keeps showing the steps of tests recorded with chart `1.1.0`, read from their files under `<orgId>/steps/` in the object storage bucket, until the next on-prem release; AI and MCP show no steps for them. Keep those files until then. See [Test Steps in ClickHouse](docs/eks/quickstart.md#test-steps-in-clickhouse).
+- Test steps are stored in ClickHouse, in the `test_attempt_steps` table, and kept for `currents.testSteps.retentionDays` days (21 by default); step files are no longer written to object storage. The dashboard keeps showing the steps of tests recorded with images `2026-07-15-001` to `2026-11-10-003`, read from their files under `<orgId>/steps/` in the object storage bucket, until the next on-prem feature release; AI and MCP show no steps for them. Keep those files until then. Steps of tests recorded with `2026-01-26-001` or older, which were stored in MongoDB, no longer show. See [Test Steps in ClickHouse](docs/eks/quickstart.md#test-steps-in-clickhouse).
 
 ### Fixed
 - `volumes` and `volumeMounts`, per deployment and in `global`, render. They failed templating with `did not find expected key`, except on `changestreams`, whose mounts landed in `env`, and a `director.volumes` set without mounts rendered as a second container.
