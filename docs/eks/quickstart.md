@@ -333,6 +333,79 @@ server:
 
 To get a trace link and read it with an agent, see [Read a Trace with an Agent](./read-a-trace.md).
 
+## CI OIDC Token Exchange (Optional)
+
+A CI job can get a record key from the OIDC token its CI provider gives it, so no record key is stored as a CI secret. The job runs `currents ci auth` (`@currents/cmd` 3.4.0 or later) with `CURRENTS_API_URL` set to the director, and passes the key it prints to the reporter as `CURRENTS_RECORD_KEY`; the reporters do not exchange a token themselves. The job names its trust policy with `--oidc-policy-id` (or `CURRENTS_OIDC_POLICY_ID`), and `currents ci auth` refuses to exchange without it. An organization admin adds a policy for each repository or owner in the dashboard, and a job with no matching policy is refused. The key works for the whole organization and lasts 6 hours unless the policy sets another lifetime, from 15 minutes to 24 hours. `currents ci auth revoke` revokes it before then; the job steps the dashboard shows in a policy's details run it when the job ends.
+
+The exchange is off. Turn it on once the requirements below are met. It needs the images of a release that includes the exchange. While it is off, `POST /oidc/token` and `POST /oidc/revoke` answer 404, and keys already issued work until they expire; removing the trust policy that issued them deletes them.
+
+```yaml
+currents:
+  oidcTokenExchange:
+    enabled: true
+    audience: currents:record-key:<company>  # required, see Audience
+    # trustForwardedFor: true                # see Client addresses
+    # extraIssuers:                          # see Self-managed GitLab and GitHub Enterprise Server
+    #   - gitlab=https://gitlab.acme.internal
+```
+
+- **Network.** The director checks a token with the CI provider's public signing keys, which it fetches over https through the provider's OpenID Connect discovery document. The director pods need outbound access to the providers you use: GitHub Actions (`token.actions.githubusercontent.com`), GitLab.com (`gitlab.com`), CircleCI (`oidc.circleci.com`), Buildkite (`agent.buildkite.com`), Bitbucket Pipelines (`api.bitbucket.org`), Google Cloud (`www.googleapis.com`) and Amazon EKS (the cluster's issuer, `oidc.eks.<region>.amazonaws.com`). An EKS policy trusts one service account of one cluster and issues record keys only. It does not work on an install without internet access, unless the only issuers are self-managed ones you list in `extraIssuers`. For each listed instance the director pods need outbound https access to its host, which can be private or internal; only the listed hosts are fetched. Behind an egress proxy, give the director `HTTPS_PROXY`, `NODE_USE_ENV_PROXY=1` and `NO_PROXY` for the hosts it reaches directly, with `director.env`: Node.js ignores `HTTPS_PROXY` without `NODE_USE_ENV_PROXY=1`, and the exchange then answers 503 `OIDC_KEYS_UNAVAILABLE`.
+- **Self-managed GitLab and GitHub Enterprise Server.** List the issuers in `extraIssuers`, one `provider=issuer` entry each, at most 20: `gitlab=` followed by the URL of the GitLab instance, and `github=` followed by `https://<host>/_services/token` for GitHub Enterprise Server. The issuer is compared with the `iss` claim of the token as an exact string, so write it `https`, with the host in lowercase, no default port, and no user, password, trailing slash, query or fragment. An issuer of a cloud provider, an issuer listed twice, an unknown provider and more than 20 entries are refused. The chart renders `OIDC_EXTRA_ISSUERS` on the director and the server whenever the list is not empty, even when `enabled` is false, and both refuse to start with an entry they cannot use: check `kubectl logs` of both after you change it. A trust policy stores the issuer it was made for and matches only tokens of that issuer, because a self-hosted instance chooses its own owner and project IDs, which can equal IDs on GitLab.com or github.com. The dashboard form for adding a policy has a Server selector that lists them. This part needs the images of a release that includes self-hosted issuers.
+- **Internal certificate authority.** When a listed instance uses a certificate from your own authority, give the director that authority with `NODE_EXTRA_CA_CERTS`, the path of a PEM file in the container. Only the director fetches signing keys. Keep the authority's certificate in a ConfigMap or a Secret, mount it into the director, and point the variable at it:
+
+  ```yaml
+  director:
+    env:
+      - name: NODE_EXTRA_CA_CERTS
+        value: /etc/currents/ca/ca.pem
+    volumes:
+      - name: internal-ca
+        configMap:
+          name: internal-ca   # holds the key ca.pem
+    volumeMounts:
+      - name: internal-ca
+        mountPath: /etc/currents/ca
+        readOnly: true
+  ```
+
+  Node.js adds the file to its built-in authorities; it does not replace them. Without the file, the exchange answers 503 `OIDC_KEYS_UNAVAILABLE`, `currents ci auth` retries for about 50 seconds and then says "Could not fetch the signing keys of the CI provider to verify the OIDC token", and the director logs `unable to verify the first certificate` for the issuer.
+- **Audience.** `audience` is required and has no default: templating fails while it is empty. Pick a name for your install of the form `currents:record-key:<company>`, and `currents:api:<company>` for `currents.oidcApiTokens.audience`; they are not URLs, so a change of DNS does not affect them. `currents ci auth exchange` tells a record key from an API token by the audience of the token, and with a name of another form it stops with "The audience of the OIDC token is not currents:api or currents:record-key". Templating fails on `currents:record-key` or `currents:api` alone: those are the names Currents cloud uses, so a token made for the cloud would be accepted. The job steps the dashboard shows in a policy's details use those names, so put yours in their place:
+  - Where `currents ci auth` requests the token itself, with `--oidc-provider` (GitHub Actions, CircleCI, Buildkite, Google Cloud), set `CURRENTS_OIDC_AUDIENCE` for a record key, or `CURRENTS_OIDC_API_AUDIENCE` for an API token, to your name, or pass `--audience`. For example, on GitHub Actions, in the step that runs the tests: `CURRENTS_RECORD_KEY=$(npx @currents/cmd ci auth get-record-key --oidc-provider github-actions --audience currents:record-key:<company> --oidc-policy-id <policy-id>)`, then `export CURRENTS_RECORD_KEY`.
+  - Where the job gets the token from its provider and `currents ci auth exchange` reads it, set your name as the audience the job asks for: `aud` of a GitLab CI `id_tokens` entry named `CURRENTS_OIDC_TOKEN`, `oidc.audiences` on Bitbucket Pipelines, and the `audience` of the projected service account token on EKS. For example, on GitLab: `CURRENTS_RECORD_KEY=$(npx @currents/cmd ci auth exchange --oidc-policy-id <policy-id>)`, then `export CURRENTS_RECORD_KEY`.
+- **Client addresses.** The director counts at most 120 requests a minute from one address before it checks a token. By default it counts the address of the connection, which behind an ingress or load balancer is that proxy's, so every caller shares the 120. Set `trustForwardedFor: true` only when the proxy in front of the director appends the client's address to `X-Forwarded-For` and passes on none that the caller wrote: otherwise a caller writes the header and gets a new count for each request, so the limit does nothing. Check what your ingress controller and load balancer write before setting it.
+- **Indexes.** The scheduler creates the indexes of `recordKeys`, `oidcApiTokens` and `oidcTrustPolicies` that the exchange needs when it starts, with the other indexes the release declares, so there is nothing to build by hand, and the [pre-upgrade index check](./upgrade-1.1.md#pre-upgrade-index-check) covers them like the rest. Record keys and API tokens from the exchange expire after the lifetime of their policy, and the TTL indexes on `expiresAt` remove their documents later.
+- **Limits.** The director also counts at most 600 keys a minute for one organization. When Redis is down it refuses the requests.
+
+See [CI OIDC Token Exchange](../configuration.md#ci-oidc-token-exchange) for the values.
+
+## CI OIDC API Tokens (Optional)
+
+A CI job can also get an API token from the OIDC token its CI provider gives it, so no API key is stored as a CI secret. The trust policy sets how long the token is valid: 15 minutes by default, 5 minutes to 6 hours. An organization admin adds an API token trust policy in the dashboard for one repository or project (for Google Cloud, one service account); it cannot trust a whole owner. A job without a matching policy is refused. This is separate from the record key exchange above: either can be on without the other. The job gets the token with `currents ci auth` as for a record key, naming the API policy by its ID, and passes it as `CURRENTS_API_KEY`.
+
+| Value | Env var | Service | What it does |
+|-------|---------|---------|--------------|
+| `currents.oidcApiTokens.enabled` | `OIDC_API_TOKEN_EXCHANGE_ENABLED` | `director` | Turns on `POST /oidc/api/token`. Off, it answers 404. Revoking a token works either way. |
+| `currents.oidcApiTokens.audience` | `OIDC_API_TOKEN_AUDIENCE` | `director` | The audience a CI token must have. Required when `enabled` is true; no default. |
+| `currents.oidcApiTokens.policiesEnabled` | `OIDC_API_POLICIES_ENABLED` | `server` | Lets admins add API token trust policies in the dashboard. Off, the server refuses to add them; existing ones can still be listed and removed. |
+
+```yaml
+currents:
+  oidcApiTokens:
+    enabled: true
+    audience: currents:api:<company>  # required, differs from oidcTokenExchange.audience
+    policiesEnabled: true
+```
+
+All three are off by default and render nothing while off. The images have to include the API token exchange.
+
+- **Audience.** Pick a name for your install of the form `currents:api:<company>`; it is not a URL. With the exchange on and no audience, the director answers 503 `OIDC_NOT_CONFIGURED`; the chart refuses to render that. It must differ from `currents.oidcTokenExchange.audience`: templating fails when both exchanges are on with the same name, and the director does not start with equal names, because a CI token requested for recording could then be exchanged for an API token. The CI job asks for a token with this audience, as described under [Audience](#ci-oidc-token-exchange-optional) above, with `CURRENTS_OIDC_API_AUDIENCE` where `currents ci auth` requests the token.
+- **Routing.** `currents ci auth` calls `/oidc/api/token` and `currents ci auth revoke` calls `/oidc/api/revoke`, on the director host with the `/oidc` prefix kept. The default director ingress does this; a custom proxy must pass the path on unchanged.
+- **Shared settings.** The API token exchange uses `currents.oidcTokenExchange.extraIssuers` for self-managed GitLab and GitHub Enterprise Server, and `currents.oidcTokenExchange.trustForwardedFor` for counting requests per address. Both apply with `currents.oidcTokenExchange.enabled` off. The network requirements of [CI OIDC Token Exchange](#ci-oidc-token-exchange-optional) apply to the director here too.
+- **Policies.** Set `policiesEnabled` together with `enabled`. A policy does nothing while the exchange is off.
+- **REST API URL.** A job that runs REST commands, such as `currents api` and `currents run get`, also needs `CURRENTS_REST_API_URL` set to the address of your API, without `/v1`: when `CURRENTS_API_URL` names your director, the CLI refuses REST commands without it.
+
+See [CI OIDC API Tokens](../configuration.md#ci-oidc-api-tokens) for the values.
+
 ## Test Steps in ClickHouse (Optional)
 
 Currents can keep the steps of each test attempt in ClickHouse instead of object storage. It is off by default: until you set a time below, steps stay in object storage.
