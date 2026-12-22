@@ -408,20 +408,7 @@ See [CI OIDC API Tokens](../configuration.md#ci-oidc-api-tokens) for the values.
 
 ## Test Steps in ClickHouse
 
-Currents stores the steps of each test attempt in the ClickHouse table `test_attempt_steps`. The scheduler creates the table when it starts. Three services must reach ClickHouse:
-
-- The `writer` inserts the steps. If it cannot reach ClickHouse, the steps of new tests are lost.
-- The `server` and the `ai-queue-worker` read the steps for the dashboard, AI and MCP. Redis keeps a test's steps for 2 hours. After that, if these services cannot reach ClickHouse, the dashboard, AI and MCP show no steps.
-
-The chart gives every pod `CLICKHOUSE_URL` and the credentials from `currents.clickhouse`, so this holds unless you override them in `global.env` or a service's `env`. To check:
-
-```sh
-kubectl exec deploy/<fullname>-writer -- env | grep CLICKHOUSE_
-kubectl exec deploy/<fullname>-server -- env | grep CLICKHOUSE_
-kubectl exec deploy/<fullname>-ai-queue-worker -- env | grep CLICKHOUSE_
-```
-
-`<fullname>` is the release name if it contains `currents`, and `<release>-currents` otherwise.
+Currents stores the steps of each test attempt in the ClickHouse table `test_attempt_steps`. The scheduler creates the table when it starts. The `writer` inserts the steps, and the `server` and the `ai-queue-worker` read them for the dashboard, AI and MCP, with the ClickHouse settings the chart gives every pod.
 
 `currents.testSteps.retentionDays` sets the days steps stay in ClickHouse (`STEPS_RETENTION_DAYS` on the `writer`): 7, 14, 21, 30, 60, 90, 180 or 365. Other values round up. Default `21`. It applies to steps inserted after the writer restarts. See [Changing the retention](#changing-the-retention).
 
