@@ -231,8 +231,8 @@ ClickHouse data is loaded from an external export (scripts/org-import).
 {{- /* The director trims the audience, so a value of only spaces would pass
        `required` and leave the exchange answering "not configured". */}}
 {{- $audience := trim (default "" $oidc.audience | toString) }}
-{{- if eq $audience "currents:record-key" }}
-{{- fail "currents.oidcTokenExchange.audience must not be currents:record-key, the name Currents cloud uses: a token made for the cloud would be accepted. Choose a name such as currents:record-key:<company>" }}
+{{- if has $audience (list "currents:record-key" "currents:api") }}
+{{- fail "currents.oidcTokenExchange.audience must not be currents:record-key or currents:api, the names Currents cloud uses: a token made for the cloud would be accepted. Choose a name such as currents:record-key:<company>" }}
 {{- end }}
 - name: OIDC_TOKEN_EXCHANGE_ENABLED
   value: "true"
@@ -249,8 +249,8 @@ ClickHouse data is loaded from an external export (scripts/org-import).
 {{- /* The director trims the audience, so a value of only spaces would pass
        `required` and leave the exchange answering "not configured". */}}
 {{- $audience := trim (default "" $api.audience | toString) }}
-{{- if eq $audience "currents:api" }}
-{{- fail "currents.oidcApiTokens.audience must not be currents:api, the name Currents cloud uses: a token made for the cloud would be accepted. Choose a name such as currents:api:<company>" }}
+{{- if has $audience (list "currents:record-key" "currents:api") }}
+{{- fail "currents.oidcApiTokens.audience must not be currents:record-key or currents:api, the names Currents cloud uses: a token made for the cloud would be accepted. Choose a name such as currents:api:<company>" }}
 {{- end }}
 {{- $record := .Values.currents.oidcTokenExchange }}
 {{- if and (eq (toString $record.enabled) "true") (eq $audience (trim (default "" $record.audience | toString))) }}
