@@ -425,7 +425,7 @@ kubectl exec deploy/<fullname>-ai-queue-worker -- env | grep CLICKHOUSE_
 
 `currents.testSteps.retentionDays` sets the days steps stay in ClickHouse (`STEPS_RETENTION_DAYS` on the `writer`): 7, 14, 21, 30, 60, 90, 180 or 365. Other values round up. Default `21`. It applies to steps inserted after the writer restarts. See [Changing the retention](#changing-the-retention).
 
-Currents reads steps only from ClickHouse. Steps that earlier images stored in object storage or MongoDB do not show in the dashboard, AI or MCP. You can delete the files under `<orgId>/steps/` in the object storage bucket.
+Tests recorded with chart `1.1.0` (images `2026-11-10-003`) have their steps in files in the object storage bucket, under `<orgId>/steps/<runId>/<recordId>/<attempt>.json.gz`. The dashboard shows them: the browser downloads the file from the bucket, as it does screenshots and traces, so the bucket's CORS rules for artifacts apply. AI and MCP show no steps for these tests. The next on-prem release no longer reads these files, so keep the `<orgId>/steps/` folders until you have upgraded to it, then delete them. Steps that older images stored in MongoDB do not show.
 
 ### Changing the retention
 
