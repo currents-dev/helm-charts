@@ -261,11 +261,12 @@ On AWS you can encrypt the credentials with a KMS key of your own instead. Set `
   }
   ```
 
-  Every pod uses the one service account, so the one role covers the pods that save credentials and the ones that read them to send notifications.
-- **Region.** The pods call KMS in the region in `AWS_REGION`, or `us-east-1` when it is unset. With IRSA, EKS sets `AWS_REGION` in the pods to the cluster's region, so create the key there, or set `AWS_REGION` in `global.env` for a key in another region.
+  `Resource` is the key's ARN, even when `kmsKeyId` names an alias. Every pod uses the one service account, so the one role covers the pods that save credentials and the ones that read them to send notifications.
+- **Region and network.** The pods call KMS in the region in `AWS_REGION`, or `us-east-1` when it is unset. With IRSA, EKS sets `AWS_REGION` in the pods to the cluster's region, so create the key there, or set `AWS_REGION` in `global.env` for a key in another region. The pods need outbound HTTPS to KMS in that region: on a private cluster, through a NAT gateway or a KMS VPC endpoint.
 - **Keep `secretName` set** if it was set before. The values it encrypted are read with it, and nothing moves them to KMS. With both set, new values use KMS.
-- **Credentials saved before the key was set** are encrypted with it a day after the scheduler first starts with the key, or at once with `migrate.js up`. While the role lacks `kms:Encrypt`, `migrate.js status` shows the migration as `scheduled` with a `lastError`.
-- **The stored credentials need the key.** While the key is disabled or the role can't use it, saving an integration fails, and notifications fail after their retries. A deleted key leaves the stored credentials unreadable, and every integration has to be reconnected.
+- **Credentials saved before the key was set** are encrypted with it a day after the scheduler first starts with the key. Don't run `migrate.js up` to encrypt them sooner during an upgrade: it runs every pending migration at once, including the ones that end the [rollback](./upgrade-1.2.md#rollback) window. While the role lacks `kms:Encrypt`, `migrate.js status` shows the migration as `scheduled` with a `lastError`, and the scheduler log has the message.
+- **Values over 4 KB.** KMS encrypts at most 4 KB. Saving webhook headers longer than that fails, and headers over 4 KB stored before the key was set keep the encryption migration from finishing: it logs the hook on every run, every 10 minutes, until the headers are shortened.
+- **The stored credentials need the key.** While the key is disabled or the role can't use it, saving an integration fails, and notifications fail after their retries. A GitLab token refresh is the exception: GitLab has already revoked the old token, so the new tokens are stored as plain text, and encrypted again at the next refresh that reaches KMS. A deleted key leaves the stored credentials unreadable, and every integration has to be reconnected.
 
 ## AI Explanations and Chat
 

@@ -10,6 +10,7 @@ A chart version that needs more than the steps on this page has its own guide. R
 
 | Upgrading to | From | Images | Guide |
 |---|---|---|---|
+| `1.2.x` | `1.1.x` | `2026-12-16-00x` | [Upgrading to Chart 1.2](./upgrade-1.2.md) |
 | `1.1.x` | `1.0.x` | `2026-11-10-00x` | [Upgrading to Chart 1.1](./upgrade-1.1.md) |
 | `1.0.x` | `0.8.x` | `2026-10-14-00x` | [Upgrading to Chart 1.0](./upgrade-1.0.md) |
 
@@ -73,7 +74,7 @@ Use this when release notes require new secrets:
 
 ## Credential Encryption Key
 
-`currents.credentialsEncryption.secretName` names the Secret that holds the key that encrypts integration credentials (Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens). Without it, they are stored in MongoDB as plain text. The [CHANGELOG](https://github.com/currents-dev/helm-charts/blob/main/CHANGELOG.md) says which chart version requires it.
+`currents.credentialsEncryption.secretName` names the Secret that holds the key that encrypts integration credentials (Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens). Without it, they are stored in MongoDB as plain text. The [CHANGELOG](https://github.com/currents-dev/helm-charts/blob/main/CHANGELOG.md) says which chart version requires it. On AWS, you can use a KMS key instead: see [AWS KMS Key](./quickstart.md#aws-kms-key).
 
 Create the Secret, add the value to `currents-helm-config.yaml`, and run the upgrade:
 
