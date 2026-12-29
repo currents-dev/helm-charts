@@ -7,7 +7,7 @@ For the general upgrade flow, see the [EKS Upgrade Guide](./upgrading.md).
 ## Upgrade Steps
 
 1. Confirm that the release runs chart `1.1.x`: `helm list -n <namespace>`.
-2. Create the [credential encryption key](./upgrading.md#credential-encryption-key), set `currents.credentialsEncryption.secretName`, and back the key up apart from the database. The release after this one doesn't start without a key.
+2. Create the [credential encryption key](./upgrading.md#credential-encryption-key), set `currents.credentialsEncryption.secretName`, and back the key up apart from the database. On AWS, you can use a KMS key of your own instead: set `currents.credentialsEncryption.kmsKeyId`, and give the service account's role `kms:Encrypt` and `kms:Decrypt` on the key, as in [AWS KMS Key](./quickstart.md#aws-kms-key). The release after this one doesn't start without one of the two.
 3. With `toolbox.enabled`, delete the `currents-toolbox` Pod, or the upgrade fails on it.
 4. If `server.env` sets `V1_RATE_LIMIT_ENFORCED=true`, or you rely on the attachment, share link, context link or affected specs limits of `1.1`, read [/v1 Rate Limits](#v1-rate-limits): by default this release only logs requests over its limits.
 5. Run the upgrade as in [Running the Upgrade](./upgrading.md#running-the-upgrade). If the index check stops it, see [MongoDB Index Builds](#mongodb-index-builds).
@@ -44,7 +44,7 @@ kubectl exec deploy/currents-scheduler -- \
   node /app/packages/mongo/dist/scripts/migrate.js status
 ```
 
-After the upgrade, the migrations of the pre-upgrade Job and of the scheduler's start are `applied`, and the migrations a day later are `scheduled`, each with the time it is due. A day later, run it again: they are `applied`. One still `scheduled` with a `lastError` failed. The scheduler log names the error, and the scheduler tries it again every 10 minutes.
+After the upgrade, the migrations of the pre-upgrade Job and of the scheduler's start are `applied`, and the migrations a day later are `scheduled`, each with the time it is due. A day later, run it again: they are `applied`. One still `scheduled` with a `lastError` failed. The scheduler log names the error, and the scheduler tries it again every 10 minutes. With a KMS key, `20261209-encrypt-stored-credentials` fails with `KMS is unavailable (AccessDeniedException)` while the role lacks `kms:Encrypt` on the key.
 
 ## During the Rollout
 
@@ -52,7 +52,7 @@ Until the rollout replaces every pod, `1.1` and `1.2` pods serve side by side:
 
 - Organization API keys, record keys and invite links created before the upgrade work on both: a `1.1` pod finds them by their value, and a `1.2` pod by the hash the migrations Job stored.
 - One created on a `1.2` pod is stored only as its hash, so `1.1` pods refuse it. An API key gets `401`, a record key can't record runs through a `1.1` director pod, and an invite link doesn't open.
-- With a credential key set, a `1.2` pod encrypts an integration credential it saves: a Slack or Teams webhook URL, webhook headers, or a GitHub, Bitbucket or GitLab token. `1.1` pods can't read it, so a notification a `1.1` pod sends for that hook or integration fails.
+- With a credential key set, in a Secret or in AWS KMS, a `1.2` pod encrypts an integration credential it saves: a Slack or Teams webhook URL, webhook headers, or a GitHub, Bitbucket or GitLab token. `1.1` pods can't read it, so a notification a `1.1` pod sends for that hook or integration fails.
 
 Wait for the rollout to finish before you create keys or invites, or change integrations.
 
@@ -102,7 +102,7 @@ A day after the upgrade, the scheduler copies the history of each Action into th
 A rollback to `1.1.x` at once breaks what `1.2` stored in a form `1.1` can't read:
 
 - organization API keys, record keys and invite links created on `1.2`, which `1.1` refuses;
-- with a credential key set, integration credentials saved on `1.2`, which `1.1` can't read. Chart `1.1.x` doesn't pass `CREDENTIALS_ENCRYPTION_KEYS` to the pods.
+- with a credential key set, integration credentials saved on `1.2`, which `1.1` can't read. Chart `1.1.x` passes neither key to the pods, and the `1.1` images can't decrypt values encrypted with KMS at all.
 
 A day after the upgrade, the scheduler replaces each stored organization API key, record key, and invite and Jira link token with its hash, and with a credential key set, encrypts the credentials stored as plain text. From then on, a rollback leaves every organization API key, record key and invite link refused, and with a credential key set, the integrations that use stored credentials fail until you upgrade again.
 
