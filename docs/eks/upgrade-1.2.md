@@ -13,6 +13,7 @@ For the general upgrade flow, see the [EKS Upgrade Guide](./upgrading.md).
 | [Organization API keys during the rollout](#organization-api-keys-during-the-rollout) | None |
 | [New MongoDB indexes](#mongodb-index-builds) | On a large install, build `runs_circle_workspace` before the pods roll |
 | [Database migrations](#database-migrations) | None. Once the migrations a day later have run, a rollback to `1.1.x` leaves keys refused |
+| [Scheduler startup](#check-the-schedulers-startup) | After the upgrade, check the scheduler's log for `Startup tasks complete` |
 | [Test steps in ClickHouse](./quickstart.md#test-steps-in-clickhouse) | Keep the step files under `<orgId>/steps/` in the bucket until the next feature release |
 | [CI OIDC token exchange](./quickstart.md#ci-oidc-token-exchange-optional) | None: off by default |
 | [/v1 rate limits](#v1-rate-limits) | None: logged, not enforced, unless you set `V1_RATE_LIMIT_MODE` |
@@ -61,6 +62,16 @@ The index check counts it. If the check stops the upgrade, upgrade with `--set i
 The migrations a day later replace or remove values the `1.1` pods read, so the scheduler runs them a day after it first starts, when the rollout has replaced every pod. `migrate.js status` lists them as `scheduled` until then. With `migrations.preUpgrade.enabled=false`, the scheduler runs the first five at start too.
 
 In ClickHouse, `097` creates `test_attempt_steps`, `098` and `103` add columns to `run_metric_v2`, and `102` creates `accessibility_results`. `099` to `101` are recorded as `skipped`.
+
+### Check the Scheduler's Startup
+
+The scheduler runs its startup tasks once: the new indexes, the migrations marked "Scheduler start", the ClickHouse migrations, and the schedule of the migrations a day later. If MongoDB or ClickHouse can't be reached while it runs them, it logs the error and keeps running without the rest, and nothing runs them until the scheduler restarts. After the upgrade, check that its log has `Startup tasks complete`:
+
+```bash
+kubectl logs deploy/currents-scheduler | grep -F 'Startup tasks complete'
+```
+
+If the line is missing, restart the scheduler with `kubectl rollout restart deploy/currents-scheduler` and check again.
 
 ## /v1 Rate Limits
 
