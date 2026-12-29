@@ -6,10 +6,10 @@ For the general upgrade flow, see the [EKS Upgrade Guide](./upgrading.md).
 
 ## Upgrade Steps
 
-1. Confirm that the release runs chart `1.1.x`: `helm list -n <namespace>`.
+1. Confirm that the release runs chart `1.1.x`: `helm list -n currents`.
 2. Create the [credential encryption key](./upgrading.md#credential-encryption-key), set `currents.credentialsEncryption.secretName`, and back the key up apart from the database. On AWS, you can use a KMS key of your own instead: set `currents.credentialsEncryption.kmsKeyId`, and give the service account's role `kms:Encrypt` and `kms:Decrypt` on the key, as in [AWS KMS Key](./quickstart.md#aws-kms-key). The release after this one doesn't start without one of the two.
 3. With `toolbox.enabled`, delete the `currents-toolbox` Pod, or the upgrade fails on it.
-4. If `server.env` sets `V1_RATE_LIMIT_ENFORCED=true`, or you rely on the attachment, share link, context link or affected specs limits of `1.1`, read [/v1 Rate Limits](#v1-rate-limits): by default this release only logs requests over its limits.
+4. Read [/v1 Rate Limits](#v1-rate-limits) if you rely on any rate limit from `1.1`. By default, `1.2` only logs requests over its limits.
 5. Run the upgrade as in [Running the Upgrade](./upgrading.md#running-the-upgrade). If the index check stops it, see [MongoDB Index Builds](#mongodb-index-builds).
 6. Until every pod runs `1.2`, don't create organization API keys, record keys or invite links, and don't change integrations. The `1.1` pods still serving refuse or can't read them: see [During the Rollout](#during-the-rollout).
 7. [Check the upgrade](#check-the-upgrade).
@@ -27,24 +27,31 @@ If a migration fails, the upgrade stops and no pod rolls. See [Database Migratio
 
 ### Check the Scheduler's Startup
 
-The scheduler runs its startup tasks once: the new indexes, the migrations listed under [At Scheduler Start](#at-scheduler-start), the ClickHouse migrations, and the schedule of the migrations a day later. If MongoDB or ClickHouse can't be reached while it runs them, it logs the error and keeps running without the rest, and nothing runs them until the scheduler restarts. After the upgrade, check that its log has `Startup tasks complete`:
+The scheduler runs its startup tasks once: the new indexes, the migrations listed under [At Scheduler Start](#at-scheduler-start), the ClickHouse migrations, and the schedule of the migrations a day later. If MongoDB or ClickHouse can't be reached while it runs them, it logs the error and keeps running without the rest, and nothing runs them until the scheduler restarts. After the upgrade, look for its startup lines:
 
 ```bash
-kubectl logs deploy/currents-scheduler | grep -F 'Startup tasks complete'
+kubectl logs -n currents deploy/currents-scheduler \
+  | grep -E 'Running startup tasks|lock held by another runner|Startup tasks complete'
 ```
 
-If the line is missing, restart the scheduler with `kubectl rollout restart deploy/currents-scheduler` and check again.
+The tasks finished when `Startup tasks complete` follows `Running startup tasks...` with no `lock held by another runner` between them. Otherwise, look at the rest of the log:
+
+- **No error:** the tasks are still running. Index builds and migrations can take several minutes, so wait and check again.
+- **An error, such as `ECONNREFUSED`:** fix the cause, wait 10 minutes for the migration lock to expire, then run `kubectl rollout restart -n currents deploy/currents-scheduler`.
+- **`migrations: lock held by another runner, skipping this run`:** the scheduler skipped the MongoDB index builds and migrations, even if it also logged `Startup tasks complete`. A scheduler restarted while the tasks ran leaves the lock held. Wait 10 minutes and restart it again.
+
+Then [check the migrations](#check-the-migrations), which shows whether each one ran.
 
 ### Check the Migrations
 
 `migrate.js status` prints the migrations as JSON:
 
 ```bash
-kubectl exec deploy/currents-scheduler -- \
+kubectl exec -n currents deploy/currents-scheduler -- \
   node /app/packages/mongo/dist/scripts/migrate.js status
 ```
 
-After the upgrade, the migrations of the pre-upgrade Job and of the scheduler's start are `applied`, and the migrations a day later are `scheduled`, each with the time it is due. A day later, run it again: they are `applied`. One still `scheduled` with a `lastError` failed. The scheduler log names the error, and the scheduler tries it again every 10 minutes. With a KMS key, `20261209-encrypt-stored-credentials` fails with `KMS is unavailable (AccessDeniedException)` while the role lacks `kms:Encrypt` on the key.
+After the upgrade, the migrations of the pre-upgrade Job and of the scheduler's start are `applied`, and the migrations a day later are `scheduled`, each with the time it is due. Without a credential key, `20261209-encrypt-stored-credentials` is listed under `pending` with `canRun: false` instead. A day later, run it again: they are `applied`. One still `scheduled` with a `lastError` failed. The scheduler log names the error, and the scheduler tries it again every 10 minutes. With a KMS key, `20261209-encrypt-stored-credentials` fails with `KMS is unavailable (AccessDeniedException)` while the role lacks `kms:Encrypt` on the key.
 
 ## During the Rollout
 
