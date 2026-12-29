@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-Images `2026-12-29-001`: the organization audit log, credential encryption, balanced sharding for Playwright, the CI OIDC token exchange (off by default), and test steps in ClickHouse. Upgrade from `1.1.x` following [Upgrading to Chart 1.2](docs/eks/upgrade-1.2.md); from `1.0.x`, upgrade to `1.1.x` first.
+Images `2026-12-16-001`: the organization audit log, credential encryption, balanced sharding for Playwright, the CI OIDC token exchange (off by default), and test steps in ClickHouse. Upgrade from `1.1.x` following [Upgrading to Chart 1.2](docs/eks/upgrade-1.2.md); from `1.0.x`, upgrade to `1.1.x` first.
 
 ### Security
 - The images use MongoDB driver 6.22.0, for GHSA-77w5-j825-v4qm. Images `2026-11-10-003` use 6.20.0 and set a time limit on database operations: when a write ran out of time on a slow link to the database, the next operation on the same connection could receive the reply meant for it, possibly from another user's request.

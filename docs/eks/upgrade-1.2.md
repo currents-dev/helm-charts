@@ -1,6 +1,6 @@
 # Upgrading to Chart 1.2
 
-This guide covers upgrading from chart `1.1.x` (images `2026-11-10-00x`) to `1.2.x` (images `2026-12-29-00x`). From `1.0.x`, upgrade to `1.1.x` first, following [Upgrading to Chart 1.1](./upgrade-1.1.md): this release's migrations need the key hashes images `2026-11-10-003` store.
+This guide covers upgrading from chart `1.1.x` (images `2026-11-10-00x`) to `1.2.x` (images `2026-12-16-00x`). From `1.0.x`, upgrade to `1.1.x` first, following [Upgrading to Chart 1.1](./upgrade-1.1.md): this release's migrations need the key hashes images `2026-11-10-003` store.
 
 For the general upgrade flow, see the [EKS Upgrade Guide](./upgrading.md).
 
