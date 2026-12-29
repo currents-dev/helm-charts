@@ -10,6 +10,7 @@ A chart version that needs more than the steps on this page has its own guide. R
 
 | Upgrading to | From | Images | Guide |
 |---|---|---|---|
+| `1.2.x` | `1.1.x` | `2026-12-29-00x` | [Upgrading to Chart 1.2](./upgrade-1.2.md) |
 | `1.1.x` | `1.0.x` | `2026-11-10-00x` | [Upgrading to Chart 1.1](./upgrade-1.1.md) |
 | `1.0.x` | `0.8.x` | `2026-10-14-00x` | [Upgrading to Chart 1.0](./upgrade-1.0.md) |
 
