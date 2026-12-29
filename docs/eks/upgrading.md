@@ -74,7 +74,7 @@ Use this when release notes require new secrets:
 
 ## Credential Encryption Key
 
-`currents.credentialsEncryption.secretName` names the Secret that holds the key that encrypts integration credentials (Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens). Without it, they are stored in MongoDB as plain text. The [CHANGELOG](https://github.com/currents-dev/helm-charts/blob/main/CHANGELOG.md) says which chart version requires it.
+`currents.credentialsEncryption.secretName` names the Secret that holds the key that encrypts integration credentials (Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens). Without it, they are stored in MongoDB as plain text. The [CHANGELOG](https://github.com/currents-dev/helm-charts/blob/main/CHANGELOG.md) says which chart version requires it. On AWS, you can use a KMS key instead: see [AWS KMS Key](./quickstart.md#aws-kms-key).
 
 Create the Secret, add the value to `currents-helm-config.yaml`, and run the upgrade:
 

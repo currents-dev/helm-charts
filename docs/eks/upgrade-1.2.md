@@ -7,7 +7,9 @@ For the general upgrade flow, see the [EKS Upgrade Guide](./upgrading.md).
 ## Upgrade Steps
 
 1. Confirm that the release runs chart `1.1.x`: `helm list -n currents`.
-2. Create the [credential encryption key](./upgrading.md#credential-encryption-key), set `currents.credentialsEncryption.secretName`, and back the key up apart from the database. On AWS, you can use a KMS key of your own instead: set `currents.credentialsEncryption.kmsKeyId`, and give the service account's role `kms:Encrypt` and `kms:Decrypt` on the key, as in [AWS KMS Key](./quickstart.md#aws-kms-key). The release after this one doesn't start without one of the two.
+2. Set a credential encryption key. The release after this one doesn't start without one:
+   - **A Secret:** create the [credential encryption key](./upgrading.md#credential-encryption-key), set `currents.credentialsEncryption.secretName`, and back the key up apart from the database.
+   - **An AWS KMS key:** set `currents.credentialsEncryption.kmsKeyId`, and give the service account's role `kms:Encrypt` and `kms:Decrypt` on the key, as in [AWS KMS Key](./quickstart.md#aws-kms-key).
 3. With `toolbox.enabled`, delete the `currents-toolbox` Pod, or the upgrade fails on it.
 4. Read [/v1 Rate Limits](#v1-rate-limits) if you rely on any rate limit from `1.1`. By default, `1.2` only logs requests over its limits.
 5. Run the upgrade as in [Running the Upgrade](./upgrading.md#running-the-upgrade). If the index check stops it, see [MongoDB Index Builds](#mongodb-index-builds).
@@ -51,7 +53,7 @@ kubectl exec -n currents deploy/currents-scheduler -- \
   node /app/packages/mongo/dist/scripts/migrate.js status
 ```
 
-After the upgrade, the migrations of the pre-upgrade Job and of the scheduler's start are `applied`, and the migrations a day later are `scheduled`, each with the time it is due. Without a credential key, `20261209-encrypt-stored-credentials` is listed under `pending` with `canRun: false` instead. A day later, run it again: they are `applied`. One still `scheduled` with a `lastError` failed. The scheduler log names the error, and the scheduler tries it again every 10 minutes. With a KMS key, `20261209-encrypt-stored-credentials` fails with `KMS is unavailable (AccessDeniedException)` while the role lacks `kms:Encrypt` on the key.
+After the upgrade, the migrations of the pre-upgrade Job and of the scheduler's start are `applied`, and the migrations a day later are `scheduled`, each with the time it is due. Without a credential key, `20261209-encrypt-stored-credentials` is listed under `pending` with `canRun: false` instead. A day later, run it again: they are `applied`. One still `scheduled` with a `lastError` failed. `lastError` holds only the error's name and code, and the scheduler log has the message. The scheduler tries it again every 10 minutes. With a KMS key, `20261209-encrypt-stored-credentials` logs `KMS is unavailable (AccessDeniedException)` while the role lacks `kms:Encrypt` on the key, and can't finish while webhook headers over 4 KB are stored.
 
 ## During the Rollout
 
