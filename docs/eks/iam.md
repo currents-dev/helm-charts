@@ -102,6 +102,8 @@ This policy allows the Currents service account to perform actions such as listi
 }
 ```
 
+If you encrypt credentials with an AWS KMS key, add the statement in [AWS KMS Key](./quickstart.md#aws-kms-key) to the same policy.
+
 After creating the policy, copy its ARN for use in later commands.
 
 **2. Find the Existing Currents Service Account**
