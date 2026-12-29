@@ -133,6 +133,12 @@ The following table lists the configurable parameters of the `currents` chart an
 | currents.appContentStorage.secretAccessKey | string | `objectStorage.secretAccessKey` | The K8s secret key for the secret access key |
 | currents.appContentStorage.pathStyle | bool | `objectStorage.pathStyle` | Whether to use path style access |
 
+### AWS KMS Key
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| currents.credentialsEncryption.kmsKeyId | string | `""` | An AWS KMS key that encrypts the integration credentials instead of `CREDENTIALS_ENCRYPTION_KEYS`: a key id, key ARN, alias name or alias ARN. The chart passes it as `CREDENTIALS_KMS_KEY_ID` to every deployment and to the pre-upgrade Jobs. The pods need `kms:Encrypt` and `kms:Decrypt` on the key through the service account. Keep `secretName` set if it was set before: the values it encrypted still read with it. See [AWS KMS Key](docs/eks/quickstart.md#aws-kms-key) |
+
 ### Other Values
 
 | Key | Type | Default | Description |

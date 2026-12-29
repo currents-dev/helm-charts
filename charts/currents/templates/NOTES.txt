@@ -1,5 +1,5 @@
 Currents OnPrem Installed
-{{- if not .Values.currents.credentialsEncryption.secretName }}
+{{- if not (or .Values.currents.credentialsEncryption.secretName .Values.currents.credentialsEncryption.kmsKeyId) }}
 
-WARNING: currents.credentialsEncryption.secretName is not set, so integration credentials are stored in MongoDB as plain text. See https://github.com/currents-dev/helm-charts/blob/main/docs/eks/upgrading.md#credential-encryption-key
+WARNING: neither currents.credentialsEncryption.secretName nor currents.credentialsEncryption.kmsKeyId is set, so integration credentials are stored in MongoDB as plain text. See https://github.com/currents-dev/helm-charts/blob/main/docs/eks/upgrading.md#credential-encryption-key
 {{- end }}
