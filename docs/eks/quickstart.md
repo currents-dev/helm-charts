@@ -247,6 +247,26 @@ kubectl rollout restart deployment -l app.kubernetes.io/instance=currents
 - **Never remove a key from the list while values encrypted with it are stored.** Notifications that need such a value fail at once, without a retry, until the key is back in the list. Without the key, the integration has to be reconnected.
 - A malformed value fails every credential save and every notification that reads an encrypted credential, and the pods still start.
 
+### AWS KMS Key
+
+On AWS you can encrypt the credentials with a KMS key of your own instead. Set `currents.credentialsEncryption.kmsKeyId` to the key's id, ARN or alias; the chart passes it as `CREDENTIALS_KMS_KEY_ID` to every deployment and to the pre-upgrade Jobs. New values are stored as `enc:v2:kms:<ciphertext>`.
+
+- **AWS access.** The pods call KMS with the credentials of the Currents service account, as they call S3 with [IRSA](./iam.md#irsa). Add this statement to the role's policy. A key's default policy lets IAM policies grant access to it; if yours doesn't, name the role in it too:
+
+  ```json
+  {
+      "Effect": "Allow",
+      "Action": ["kms:Encrypt", "kms:Decrypt"],
+      "Resource": "arn:aws:kms:<region>:<account-id>:key/<key-id>"
+  }
+  ```
+
+  Every pod uses the one service account, so the one role covers the pods that save credentials and the ones that read them to send notifications.
+- **Region.** The pods call KMS in the region in `AWS_REGION`, or `us-east-1` when it is unset. With IRSA, EKS sets `AWS_REGION` in the pods to the cluster's region, so create the key there, or set `AWS_REGION` in `global.env` for a key in another region.
+- **Keep `secretName` set** if it was set before. The values it encrypted are read with it, and nothing moves them to KMS. With both set, new values use KMS.
+- **Credentials saved before the key was set** are encrypted with it a day after the scheduler first starts with the key, or at once with `migrate.js up`. While the role lacks `kms:Encrypt`, `migrate.js status` shows the migration as `scheduled` with a `lastError`.
+- **The stored credentials need the key.** While the key is disabled or the role can't use it, saving an integration fails, and notifications fail after their retries. A deleted key leaves the stored credentials unreadable, and every integration has to be reconnected.
+
 ## AI Explanations and Chat
 
 The `ai-queue-worker` deployment runs the AI tasks (test explanations, chat) from the `ai-bmq` Redis queue. It is off by default, because it needs an LLM endpoint you provide. `webhooks` does not run AI tasks.

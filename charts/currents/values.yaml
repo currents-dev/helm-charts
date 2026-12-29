@@ -369,6 +369,9 @@ currents:
     # -- The K8s secret key that holds `CREDENTIALS_ENCRYPTION_KEYS`
     # @section -- Required
     secretKey: keys
+    # -- An AWS KMS key that encrypts the integration credentials instead of `CREDENTIALS_ENCRYPTION_KEYS`: a key id, key ARN, alias name or alias ARN. The chart passes it as `CREDENTIALS_KMS_KEY_ID` to every deployment and to the pre-upgrade Jobs. The pods need `kms:Encrypt` and `kms:Decrypt` on the key through the service account. Keep `secretName` set if it was set before: the values it encrypted still read with it. See [AWS KMS Key](docs/eks/quickstart.md#aws-kms-key)
+    # @section -- AWS KMS Key
+    kmsKeyId: ""
 # END Currents App Configuration
 
 # Global Configuration

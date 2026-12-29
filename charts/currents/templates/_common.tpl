@@ -126,6 +126,10 @@ Create the name of the service account to use
       name: {{ .Values.currents.credentialsEncryption.secretName }}
       key: {{ .Values.currents.credentialsEncryption.secretKey }}
 {{- end }}
+{{- with .Values.currents.credentialsEncryption.kmsKeyId }}
+- name: CREDENTIALS_KMS_KEY_ID
+  value: {{ . | quote }}
+{{- end }}
 - name: CLICKHOUSE_URL
   value: {{ printf "%s://%s:%d" (.Values.currents.clickhouse.tls.enabled | ternary "https" "http") (tpl .Values.currents.clickhouse.host .) (.Values.currents.clickhouse.port | int) }}
 {{- if and .Values.currents.clickhouse.user.secretName .Values.currents.clickhouse.user.secretPasswordKey }}
