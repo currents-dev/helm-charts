@@ -10,12 +10,13 @@ A chart version that needs more than the steps on this page has its own guide. R
 
 | Upgrading to | From | Images | Guide |
 |---|---|---|---|
+| `1.2.x` | `1.1.x` | `2026-12-16-00x` | [Upgrading to Chart 1.2](./upgrade-1.2.md) |
 | `1.1.x` | `1.0.x` | `2026-11-10-00x` | [Upgrading to Chart 1.1](./upgrade-1.1.md) |
 | `1.0.x` | `0.8.x` | `2026-10-14-00x` | [Upgrading to Chart 1.0](./upgrade-1.0.md) |
 
 ## Before You Begin
 
-1. Check the chart [CHANGELOG](https://github.com/currents-dev/helm-charts/blob/main/CHANGELOG.md) for the target release.
+1. Check the chart [CHANGELOG](https://github.com/currents-dev/helm-charts/blob/currents-1.2.0/CHANGELOG.md) for the target release.
 2. Review any breaking changes and required values or secrets updates.
 3. Read the guide for each chart version you pass, from [Upgrade Guides by Version](#upgrade-guides-by-version).
 
@@ -58,7 +59,7 @@ helm upgrade --install currents currents \
 Use this when release notes mention new or renamed values:
 
 1. Compare your `currents-helm-config.yaml` with the latest chart values reference:
-   - [Currents values.yaml](https://github.com/currents-dev/helm-charts/blob/main/charts/currents/values.yaml)
+   - [Currents values.yaml](https://github.com/currents-dev/helm-charts/blob/currents-1.2.0/charts/currents/values.yaml)
    - [Configuration Reference](../configuration.md)
 2. Add/update required values in your `currents-helm-config.yaml`.
 3. Run `helm upgrade --install` with the updated file.
@@ -70,6 +71,30 @@ Use this when release notes require new secrets:
 1. Create any required Kubernetes secrets before the upgrade (for example auth, SMTP, SSO, storage).
 2. Ensure your values file references those secret names and keys.
 3. Run `helm upgrade --install`.
+
+## Credential Encryption Key
+
+`currents.credentialsEncryption.secretName` names the Secret that holds the key that encrypts integration credentials (Slack and Teams webhook URLs, webhook headers, and GitHub, Bitbucket, GitLab and Jira tokens). Without it, they are stored in MongoDB as plain text. The [CHANGELOG](https://github.com/currents-dev/helm-charts/blob/currents-1.2.0/CHANGELOG.md) says which chart version requires it. On AWS, you can use a KMS key instead: see [AWS KMS Key](./quickstart.md#aws-kms-key).
+
+Create the Secret, add the value to `currents-helm-config.yaml`, and run the upgrade:
+
+```sh
+kubectl create secret generic currents-credentials-key --from-literal=keys="k1:$(openssl rand -base64 32)"
+```
+
+```yaml
+currents:
+  credentialsEncryption:
+    secretName: currents-credentials-key
+```
+
+If you have already upgraded, add it and run `helm upgrade` again with the same chart version.
+
+If `toolbox.enabled` is on, delete the `currents-toolbox` Pod before either upgrade. A running Pod's environment can't change, so the upgrade fails on it; the upgrade creates it again with the key.
+
+- Credentials are encrypted when they are saved. Credentials saved before the key was set keep working, and the scheduler encrypts them a day after it first starts with the key.
+- **Back the key up apart from the database.** If you lose it, every integration has to be reconnected.
+- **Never remove a key from the list while values encrypted with it are stored.** See [Credential Encryption Key](./quickstart.md#credential-encryption-key) for rotation.
 
 ## Index Builds Before an Upgrade
 
@@ -203,7 +228,21 @@ kubectl get pods -n currents -o custom-columns=NAME:.metadata.name,IMAGE:.spec.c
 
 ## Database Migrations and Startup Tasks
 
-The scheduler component runs startup tasks (including migrations) on startup and logs `Startup tasks complete` when they finish. On a large dataset they can take several minutes. The scheduler pod reports ready while they run, so a finished `kubectl rollout status` doesn't mean the migrations are done.
+After the index check, a second `pre-upgrade` hook Job, `currents-migrations`, runs the data migrations the new release needs before it serves anything, such as a hash of a credential the previous release stores in plaintext. Each upgrade runs only that release's migrations of this kind and skips the ones already applied, so it usually finishes in seconds. If one fails, Helm stops the upgrade with the running release untouched:
+
+```
+Error: UPGRADE FAILED: pre-upgrade hooks failed: job currents-migrations failed: BackoffLimitExceeded
+```
+
+The Job's log names the migration and the error:
+
+```bash
+kubectl logs -n currents job/currents-migrations
+```
+
+Fix the cause and run the upgrade again. Migrations that finished stay applied, so the next run starts at the one that failed. To upgrade without the Job, pass `--set migrations.preUpgrade.enabled=false`. The scheduler then runs those migrations at startup, and until it has, the new pods refuse what depends on them, such as API keys.
+
+The scheduler component runs startup tasks (including the remaining migrations) on startup and logs `Startup tasks complete` when they finish. On a large dataset they can take several minutes. The scheduler pod reports ready while they run, so a finished `kubectl rollout status` doesn't mean the migrations are done.
 
 Check scheduler logs during/after upgrades:
 
@@ -227,6 +266,8 @@ If you need to rollback:
 helm history currents -n currents
 helm rollback currents <revision> -n currents
 ```
+
+Migrations the upgrade ran stay applied after a rollback. The previous release ignores most of them. The upgrade guide for a version lists any it can't run alongside.
 
 Then verify pod health:
 
@@ -275,7 +316,7 @@ If the Job ends in `DeadlineExceeded` and `kubectl logs` finds no pod, the pod w
 error looking up service account currents/<name>: serviceaccount "<name>" not found
 ```
 
-then this upgrade changes `serviceAccount.name`, turns on `serviceAccount.create`, or names an account that does not exist yet. The Job runs as that account and before the chart creates anything, so the account is not there. Run this one upgrade with the same `--set indexes.preUpgrade.mode=off`; from the next upgrade the check runs as the new account.
+then this upgrade changes `serviceAccount.name`, turns on `serviceAccount.create`, or names an account that does not exist yet. The Job runs as that account and before the chart creates anything, so the account is not there. Run this one upgrade with the same `--set indexes.preUpgrade.mode=off`, and `--set migrations.preUpgrade.enabled=false` for `currents-migrations`, which runs as the same account; from the next upgrade both Jobs run as the new account.
 
 The check stops the upgrade whenever it cannot reach a verdict, rather than assuming the build is short. An upgrade it blocks for a reason you have read and accepted costs one flag; one it waves through silently costs the hour it exists to warn you about.
 

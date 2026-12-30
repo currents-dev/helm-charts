@@ -1,6 +1,6 @@
 # Configuration Reference
 
-![Version: 1.1.0](https://img.shields.io/badge/Version-1.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2026-11-10-003](https://img.shields.io/badge/AppVersion-2026--11--10--003-informational?style=flat-square)
+![Version: 1.2.0](https://img.shields.io/badge/Version-1.2.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2026-12-16-001](https://img.shields.io/badge/AppVersion-2026--12--16--001-informational?style=flat-square)
 
 ## Requirements
 
@@ -34,6 +34,8 @@ The following table lists the configurable parameters of the `currents` chart an
 | currents.mongoConnection.key | string | `""` | The K8s secret key to use for the MongoDB connection string |
 | currents.gitlab.state.secretName | string | `""` | The K8s secret to use for the GitLab state key |
 | currents.gitlab.state.secretKey | string | `""` | The K8s secret key to use for the GitLab state key |
+| currents.credentialsEncryption.secretName | string | `""` | The K8s secret that holds `CREDENTIALS_ENCRYPTION_KEYS`, the key that encrypts the integration credentials stored in MongoDB. Format: a comma-separated list of `<keyId>:<base64 32-byte key>`; the first key encrypts, and every key decrypts. Back it up apart from the database: without it every integration has to be reconnected |
+| currents.credentialsEncryption.secretKey | string | `"keys"` | The K8s secret key that holds `CREDENTIALS_ENCRYPTION_KEYS` |
 | redis.enabled | bool | `false` | Install Redis with the chart (the Bitnami Redis chart; see https://github.com/bitnami/charts/blob/main/bitnami/redis/ for its values). Suits installs recording up to about 100 runs a day. With hundreds of runs a day or very large runs, point the chart at a Redis you run instead (see Redis in docs/eks/dependencies.md). |
 
 ### Frequently Used
@@ -95,6 +97,29 @@ The following table lists the configurable parameters of the `currents` chart an
 | currents.oauth.dynamicClientRegistration | bool | `true` | Let clients register themselves, the way to add a client without internet access |
 | currents.oauth.clientIdMetadataDocuments | bool | `true` | Accept clients identified by a client ID metadata document: an https URL the API fetches. Hosts that resolve to private, loopback or link-local addresses are refused, so a client can't name a service inside the cluster. |
 
+### CI OIDC Token Exchange
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| currents.oidcTokenExchange.enabled | bool | `false` | Let a CI job get a record key in exchange for the OIDC token its CI provider gives it, so no record key is stored as a CI secret. The job gets the key with `currents ci auth` (`@currents/cmd` 3.4.0 or later). The trust policy sets how long the key lasts: 6 hours by default, 15 minutes to 24 hours. Off by default. The director then needs outbound https access to the CI providers' public OIDC endpoints (GitHub Actions, GitLab.com, CircleCI, Buildkite, Bitbucket Pipelines, Google Cloud, Amazon EKS): it does not work without internet access, unless the issuers are self-managed ones listed in `extraIssuers`. See [CI OIDC Token Exchange](./eks/quickstart.md#ci-oidc-token-exchange-optional). |
+| currents.oidcTokenExchange.audience | string | `""` | Required when `enabled` is true, with no default: templating fails when it is empty. A name for this install of the form `currents:record-key:<company>`: `currents ci auth exchange` stops on a name of another form. It is not a URL, so a change of DNS does not affect it. A token is accepted only when its audience is exactly this string, so the CI jobs have to ask for a token with it. Templating fails on `currents:record-key` or `currents:api` alone, the names Currents cloud uses, because a token made for the cloud would then be accepted. |
+| currents.oidcTokenExchange.trustForwardedFor | bool | `false` | Count the requests of the record key and API token exchanges per client address by the last `X-Forwarded-For` entry. Set it to `true` only when a proxy or load balancer in front of the director appends the client's address to that header and passes on none that the caller wrote: otherwise a caller writes the header and gets a new count for each request. Off, the limit counts the address of the connection, which behind a proxy is the proxy's, so every caller shares 120 requests a minute. Rendered on the director whenever it is true, also with both exchanges off, because revoking an API token is served and counted then too. |
+| currents.oidcTokenExchange.extraIssuers | list | `[]` | Self-managed GitLab and GitHub Enterprise Server instances whose jobs may exchange tokens, besides the cloud providers. A list of `provider=issuer` entries, at most 20, for example `gitlab=https://gitlab.acme.internal` and `github=https://ghes.acme.internal/_services/token`. The director and the server read it and refuse to start with an invalid value, so it is rendered on both while the list is not empty, whether or not `enabled` is true. Each issuer is `https`, with the host in lowercase and no user, password, trailing slash, query or fragment: templating fails otherwise. The director needs outbound https access to each host. For a certificate from an internal CA, set `NODE_EXTRA_CA_CERTS` on the director with `director.env`, `director.volumes` and `director.volumeMounts`. See [CI OIDC Token Exchange](./eks/quickstart.md#ci-oidc-token-exchange-optional). |
+
+### CI OIDC API Tokens
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| currents.oidcApiTokens.enabled | bool | `false` | Let a CI job get an API token in exchange for the OIDC token its CI provider gives it, so no API key is stored as a CI secret. The trust policy sets how long the token lasts: 15 minutes by default, 5 minutes to 6 hours. Off by default. It is separate from `oidcTokenExchange.enabled`: either can be on without the other. The director needs the same outbound https access as for `oidcTokenExchange`, and uses `oidcTokenExchange.trustForwardedFor` and `oidcTokenExchange.extraIssuers`. See [CI OIDC API Tokens](./eks/quickstart.md#ci-oidc-api-tokens-optional). |
+| currents.oidcApiTokens.audience | string | `""` | Required when `enabled` is true, with no default: templating fails when it is empty. A name for this install of the form `currents:api:<company>`. A token is accepted only when its audience is exactly this string. It must differ from `oidcTokenExchange.audience`: templating fails when both exchanges are on and the names are equal, and the director does not start with equal names, because a CI token made for recording could then be exchanged for an API token too. Templating fails on `currents:record-key` or `currents:api` alone, the names Currents cloud uses, because a token made for the cloud would then be accepted. |
+| currents.oidcApiTokens.policiesEnabled | bool | `false` | Let organization admins add API token trust policies in the dashboard. Without it, the server refuses to create them; existing policies can still be listed and removed. Off by default. Turn it on once `enabled` is true, since a policy does nothing while the exchange is off. |
+
+### Test Steps in ClickHouse
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| currents.testSteps.retentionDays | string | `""` | Days the writer keeps steps in ClickHouse, rounded up to 7, 14, 21, 30, 60, 90, 180 or 365. Empty keeps the default of 21. Applies to steps inserted after the writer restarts. To change it, scale the writer deployment to 0, wait until no writer pod is left (including Terminating ones), upgrade, then scale it back: writers rolled one at a time can store two versions of one test with different expiry dates. See [Test Steps in ClickHouse](./eks/quickstart.md#test-steps-in-clickhouse). |
+
 ### App Content Storage
 
 | Key | Type | Default | Description |
@@ -108,13 +133,19 @@ The following table lists the configurable parameters of the `currents` chart an
 | currents.appContentStorage.secretAccessKey | string | `objectStorage.secretAccessKey` | The K8s secret key for the secret access key |
 | currents.appContentStorage.pathStyle | bool | `objectStorage.pathStyle` | Whether to use path style access |
 
+### AWS KMS Key
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| currents.credentialsEncryption.kmsKeyId | string | `""` | An AWS KMS key that encrypts the integration credentials instead of `CREDENTIALS_ENCRYPTION_KEYS`: a key id, key ARN, alias name or alias ARN. The chart passes it as `CREDENTIALS_KMS_KEY_ID` to every deployment and to the pre-upgrade Jobs. The pods need `kms:Encrypt` and `kms:Decrypt` on the key through the service account. Keep `secretName` set if it was set before: the values it encrypted still read with it. See [AWS KMS Key](./eks/quickstart.md#aws-kms-key) |
+
 ### Other Values
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
 | currents.domains.traceLinkHost | string | `""` | A host of their own for trace links, which the API otherwise serves at `<appHost>/t`. Links then point at `<traceLinkHost>/t`, and the server ingress, when enabled, routes `/t` on this host to the server. The host needs DNS pointing at the ingress, and a TLS certificate when `https` is on. |
 | currents.rootUser.email | string | `"admin@{{ .Values.currents.domains.appHost }}"` | The email address of the root user |
-| currents.imageTag | string | `"2026-11-10-003"` | The image tag to use for the Currents images |
+| currents.imageTag | string | `"2026-12-16-001"` | The image tag to use for the Currents images |
 | currents.email.transporter | string | `"smtp"` | Which transport to send outgoing email through: `smtp` or `ses`. With `ses` the SMTP settings are ignored and no SMTP credentials are needed — the AWS SDK resolves credentials from the pod itself, so grant the Currents service account permission to send. See [Using IAM Roles for Sending Email with SES](./eks/iam.md#using-iam-roles-for-sending-email-with-ses). |
 | currents.email.from | tpl/string | `""` | The email address to send from. Defaults to `currents.email.smtp.from` when unset, which is retained for compatibility. |
 | currents.email.ses.region | string | `""` | The AWS region to send through. Required when `transporter` is `ses`, and the `from` address must be a verified identity in that region. |
@@ -149,8 +180,8 @@ The following table lists the configurable parameters of the `currents` chart an
 | global.securityContext | dict | `{"fsGroup":1000,"fsGroupChangePolicy":"OnRootMismatch","runAsNonRoot":true,"runAsUser":1000,"seccompProfile":{"type":"RuntimeDefault"}}` | Pod Security Context. [Configure a Security Context for a Pod or Container](https://kubernetes.io/docs/tasks/configure-pod-container/security-context/). |
 | global.revisionHistoryLimit | string | `nil` | The number of old ReplicaSets to retain to allow rollback (if not set, the default Kubernetes value is set to 10). |
 | global.priorityClassName | string | `""` | The optional priority class to be used for the currents pods. |
-| global.volumes | list | `[]` | Additional volumes on the output Deployment definition. |
-| global.volumeMounts | list | `[]` | Additional volumeMounts on the output Deployment definition. |
+| global.volumes | list | `[]` | Additional volumes on every Deployment, the pre-upgrade migrations and index-check Jobs, and the toolbox pod. |
+| global.volumeMounts | list | `[]` | Additional volumeMounts on every Deployment, the pre-upgrade migrations and index-check Jobs, and the toolbox pod. |
 | global.nodeSelector | object | `{"kubernetes.io/os":"linux"}` | This default ensures that Pods are only scheduled to Linux nodes. It prevents Pods being scheduled to Windows nodes in a mixed OS cluster. |
 | global.tolerations | list | `[]` |  |
 | global.affinity | object | `{}` |  |
@@ -298,6 +329,13 @@ The following table lists the configurable parameters of the `currents` chart an
 | indexes.nodeSelector | object | `{}` (defaults to global.nodeSelector) | [Node selector] for the pre-upgrade Job |
 | indexes.tolerations | list | `[]` (defaults to global.tolerations) | [Tolerations] for use with node taints |
 | indexes.affinity | object | `{}` (defaults to the global.affinity preset) | Assign custom [affinity] rules to the pod |
+| migrations.name | string | `"migrations"` |  |
+| migrations.preUpgrade.enabled | bool | `true` | Run the pre-upgrade migration Job. With `false`, the scheduler runs these migrations at startup, and the new pods refuse what depends on them until it has. |
+| migrations.env | list | `[]` | Additional environment variables for the pre-upgrade migration Job. |
+| migrations.resources | object | `{}` | Resource limits for the pre-upgrade migration Job. |
+| migrations.nodeSelector | object | `{}` (defaults to global.nodeSelector) | [Node selector] for the pre-upgrade migration Job |
+| migrations.tolerations | list | `[]` (defaults to global.tolerations) | [Tolerations] for use with node taints |
+| migrations.affinity | object | `{}` (defaults to the global.affinity preset) | Assign custom [affinity] rules to the pod |
 | serviceAccount.create | bool | `true` | Specifies whether a service account should be created |
 | serviceAccount.name | string | If not set and create is true, a name is generated using the fullname template | The name of the service account to use. |
 | serviceAccount.annotations | object | `{}` | Optional additional annotations to add to the Service Account. Templates are allowed for both keys and values. |
@@ -316,4 +354,4 @@ The following table lists the configurable parameters of the `currents` chart an
 | redis.sysctl.resourcesPreset | string | `"none"` |  |
 | maintenance.clickhouseRestoreMode | bool | `false` | Suppress change-stream-driven ClickHouse sync while an organization's ClickHouse data is restored from an external export (see scripts/org-import in the currents repo). Enable it together with `toolbox.enabled` for a Mongo + ClickHouse restore, then turn both off again.  Without it, restoring documents into Mongo makes change-streams re-derive ClickHouse rows on top of the ones the import writes directly, permanently double-counting the hourly materialized views.  Leave this OFF for a Mongo-only restore: there, change-streams re-deriving the restored documents is exactly how ClickHouse gets populated.  NOTE: while this is on, NO org gets new ClickHouse metrics — the install keeps recording to Mongo while dashboards quietly stop updating. It is not a setting to leave enabled. |
 
-[values.yaml]: https://github.com/currents-dev/helm-charts/blob/main/charts/currents/values.yaml
+[values.yaml]: https://github.com/currents-dev/helm-charts/blob/currents-1.2.0/charts/currents/values.yaml
