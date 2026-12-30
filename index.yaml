@@ -2,6 +2,25 @@ apiVersion: v1
 entries:
   currents:
   - apiVersion: v2
+    appVersion: 2026-12-16-001
+    created: "2026-12-30T18:17:18.20530914Z"
+    dependencies:
+    - condition: redis.enabled
+      name: redis
+      repository: oci://registry-1.docker.io/bitnamicharts
+      version: 20.2.1
+    description: A Helm chart for Deploying Currents
+    digest: ae08cfa4bd2489863998bd1b01fd4d8eb40054d9884bea0deb4713bfa651cabe
+    home: https://currents.dev
+    maintainers:
+    - name: Currents-dev
+      url: https://currents.dev
+    name: currents
+    type: application
+    urls:
+    - https://github.com/currents-dev/helm-charts/releases/download/currents-1.2.0/currents-1.2.0.tgz
+    version: 1.2.0
+  - apiVersion: v2
     appVersion: 2026-11-10-003
     created: "2026-11-13T22:21:46.70831632Z"
     dependencies:
@@ -362,4 +381,4 @@ entries:
     urls:
     - https://github.com/currents-dev/helm-charts/releases/download/currents-0.1.0/currents-0.1.0.tgz
     version: 0.1.0
-generated: "2026-11-13T22:21:46.708400385Z"
+generated: "2026-12-30T18:17:18.205393908Z"
