@@ -8,6 +8,7 @@ The Currents Helm Chart is stateless, so depends on being connected to stateful 
 
 - [🚀 Start Here: EKS Quickstart](./eks/quickstart.md)
 - [EKS Upgrade Guide](./eks/upgrading.md)
+- [Upgrading to Chart 1.2](./eks/upgrade-1.2.md)
 - [Upgrading to Chart 1.1](./eks/upgrade-1.1.md)
 - [Read a Trace with an Agent](./eks/read-a-trace.md)
 - [Upgrading to Chart 1.0](./eks/upgrade-1.0.md)
