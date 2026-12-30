@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [currents-1.2.0](https://github.com/currents-dev/helm-charts/releases/tag/currents-1.2.0) - 2026-12-30
+
 Images `2026-12-16-001`: the organization audit log, credential encryption, balanced sharding for Playwright, the CI OIDC token exchange (off by default), and test steps in ClickHouse. Upgrade from `1.1.x` following [Upgrading to Chart 1.2](docs/eks/upgrade-1.2.md); from `1.0.x`, upgrade to `1.1.x` first.
 
 ### Security
@@ -44,6 +46,18 @@ Images `2026-12-16-001`: the organization audit log, credential encryption, bala
 - `global.volumes` and `global.volumeMounts` also reach the pre-upgrade migrations and index-check Jobs and the toolbox pod, as `global.env` does.
 - Deleting a run deletes the files attached to the run through `currents.objectStorage.internalEndpoint` when it is set, so it works when the pods can't reach the public storage endpoint.
 - The `writer` no longer exits when results arrive without a duration.
+
+### Features
+- [`fdc847c`](https://github.com/currents-dev/helm-charts/commit/fdc847cf525bd16345402e1ba5d776fa04b7f2e7) feat: add values to turn on ClickHouse test steps storage (#81)
+- [`67b31e6`](https://github.com/currents-dev/helm-charts/commit/67b31e6c647fdffcd196118ca1b26a9cfe4b9e31) feat: run the migrations the new release needs before it serves in a pre-upgrade Job [ENG-2403] (#85)
+- [`c22cb67`](https://github.com/currents-dev/helm-charts/commit/c22cb67f37553d34b2e2c924e17ca46f4785904a) feat: pass the credential encryption key from a Secret to every pod [ENG-2686] (#86)
+- [`0dae793`](https://github.com/currents-dev/helm-charts/commit/0dae793a2c299ad65bcd3594454298206b10a1b0) feat: add the values of the CI OIDC exchange for record keys and API tokens, off by default [P-ENG-146] (#82)
+- [`6ffd2cc`](https://github.com/currents-dev/helm-charts/commit/6ffd2cc13bf99daf3949867a49e9f5ece1ff7b7e) feat: store all test steps in ClickHouse and remove the steps rollout values [ENG-2245] (#84)
+- [`f6cc914`](https://github.com/currents-dev/helm-charts/commit/f6cc914d27a2366de119be8579acebf37f311949) feat: encrypt integration credentials with an AWS KMS key [ENG-2276] (#89)
+
+### Bug Fixes
+- [`15b1edd`](https://github.com/currents-dev/helm-charts/commit/15b1edd7fbfd9ca9ce5cd4fac6ef38c056f57670) fix: render volumes and volumeMounts on every deployment (#87)
+
 
 ## [currents-1.1.0](https://github.com/currents-dev/helm-charts/releases/tag/currents-1.1.0) - 2026-11-13
 

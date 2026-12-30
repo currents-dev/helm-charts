@@ -1,6 +1,6 @@
 # Configuration Reference
 
-![Version: 1.1.0](https://img.shields.io/badge/Version-1.1.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2026-11-10-003](https://img.shields.io/badge/AppVersion-2026--11--10--003-informational?style=flat-square)
+![Version: 1.2.0](https://img.shields.io/badge/Version-1.2.0-informational?style=flat-square) ![Type: application](https://img.shields.io/badge/Type-application-informational?style=flat-square) ![AppVersion: 2026-12-16-001](https://img.shields.io/badge/AppVersion-2026--12--16--001-informational?style=flat-square)
 
 ## Requirements
 
@@ -145,7 +145,7 @@ The following table lists the configurable parameters of the `currents` chart an
 |-----|------|---------|-------------|
 | currents.domains.traceLinkHost | string | `""` | A host of their own for trace links, which the API otherwise serves at `<appHost>/t`. Links then point at `<traceLinkHost>/t`, and the server ingress, when enabled, routes `/t` on this host to the server. The host needs DNS pointing at the ingress, and a TLS certificate when `https` is on. |
 | currents.rootUser.email | string | `"admin@{{ .Values.currents.domains.appHost }}"` | The email address of the root user |
-| currents.imageTag | string | `"2026-11-10-003"` | The image tag to use for the Currents images |
+| currents.imageTag | string | `"2026-12-16-001"` | The image tag to use for the Currents images |
 | currents.email.transporter | string | `"smtp"` | Which transport to send outgoing email through: `smtp` or `ses`. With `ses` the SMTP settings are ignored and no SMTP credentials are needed — the AWS SDK resolves credentials from the pod itself, so grant the Currents service account permission to send. See [Using IAM Roles for Sending Email with SES](./eks/iam.md#using-iam-roles-for-sending-email-with-ses). |
 | currents.email.from | tpl/string | `""` | The email address to send from. Defaults to `currents.email.smtp.from` when unset, which is retained for compatibility. |
 | currents.email.ses.region | string | `""` | The AWS region to send through. Required when `transporter` is `ses`, and the `from` address must be a verified identity in that region. |
